@@ -10,7 +10,7 @@ import {
   type ChartOptions,
   type Plugin,
 } from 'chart.js';
-import { useContext, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Bar, Doughnut, Line } from 'react-chartjs-2';
 import { useApp } from '../lib/app-context';
 import type { FlowMonth, SavedPoint } from '../lib/budget';
@@ -110,7 +110,7 @@ function Scrub({ area, count, points, label, words, tip, active, onActive }: {
     onActive(null);
     hint(null);
   };
-  const at = (e: PointerEvent) => {
+  const at = (e: { clientX: number }) => {
     const x = e.clientX - layer.current!.getBoundingClientRect().left;
     return Math.max(0, Math.min(count - 1, points ? Math.round(x / step) : Math.floor(x / step)));
   };
@@ -129,6 +129,9 @@ function Scrub({ area, count, points, label, words, tip, active, onActive }: {
       style={{ left: area.left, top: area.top, width: area.width, height: area.height }}
       onPointerMove={(e) => (e.pointerType === 'mouse' || e.buttons > 0) && at(e) !== active && show(at(e))}
       onPointerDown={(e) => show(at(e))}
+      // Again after the last focused item has let go, which clears its own tip.
+      onClick={(e) => show(at(e))}
+      onPointerCancel={hide}
       onPointerLeave={(e) => e.pointerType === 'mouse' && hide()}
       onFocus={(e) => e.currentTarget.matches(':focus-visible') && show(active ?? count - 1)}
       onBlur={hide}

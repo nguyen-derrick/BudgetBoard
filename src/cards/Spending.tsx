@@ -17,7 +17,7 @@ import { useSlide } from '../lib/slide';
 type Row = { id: string; limit: number; spent: number; percent: number; status: 'over' | 'close' | 'ok' | 'none'; change: number | null | undefined };
 
 export function Spending() {
-  const { state, today, money, category, look, edit } = useApp();
+  const { state, today, category, look, edit } = useApp();
   const { active, point, pin } = useLinks();
   const whole = (cents: number) => formatMoney(cents, state.settings.currency, false);
   const [open, setOpen] = useState<string | null>(null);
