@@ -31,7 +31,7 @@ import {
   Utensils,
   type LucideIcon,
 } from 'lucide-react';
-import type { Category } from '../types';
+import type { Category, Goal } from '../types';
 
 /* One colour and icon per category. The colour belongs to the category, so it
    never changes when the order does. First value is light mode, second is dark. */
@@ -98,5 +98,12 @@ export function lookOf(id: string, category: Category | undefined, dark: boolean
   const [colour, icon] = DEFAULTS[id] ?? ['Brown', 'Receipt'];
   const colourName = category?.colour && category.colour in COLOURS ? category.colour : colour;
   const iconName = category?.icon && category.icon in ICONS ? category.icon : icon;
+  return { colour: COLOURS[colourName][dark ? 1 : 0], icon: ICONS[iconName], colourName, iconName };
+}
+
+/** A goal without its own look is a green piggy bank. */
+export function goalLook(goal: Goal, dark: boolean): Look {
+  const colourName = goal.colour && goal.colour in COLOURS ? goal.colour : 'Leaf';
+  const iconName = goal.icon && goal.icon in ICONS ? goal.icon : 'Savings';
   return { colour: COLOURS[colourName][dark ? 1 : 0], icon: ICONS[iconName], colourName, iconName };
 }

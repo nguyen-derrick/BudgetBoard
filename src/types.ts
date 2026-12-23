@@ -43,6 +43,8 @@ export type Goal = {
   targetCents: number;
   savedCents: number;
   monthlyCents: number; // set aside each month
+  colour?: string;
+  icon?: string;
 };
 
 export type Settings = {

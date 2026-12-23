@@ -103,3 +103,21 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
     </dialog>
   );
 }
+
+/** A section on an inner page, with the same rounded, softly tinted look as a board card. */
+export function Panel({ id, title, sub, extra, tone = '', children }: { id: string; title: ReactNode; sub?: ReactNode; extra?: ReactNode; tone?: string; children: ReactNode }) {
+  return (
+    <section className={`card ${tone}`} aria-labelledby={id}>
+      <div className="card-in">
+        <div className="card-head">
+          <div>
+            <h2 id={id}>{title}</h2>
+            {sub && <p>{sub}</p>}
+          </div>
+          {extra}
+        </div>
+        {children}
+      </div>
+    </section>
+  );
+}

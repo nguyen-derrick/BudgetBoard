@@ -1,13 +1,14 @@
 import { Plus } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { Card } from '../components/Card';
+import { TipCard } from '../components/TipCard';
 import { useApp } from '../lib/app-context';
 import { daysOf, type Day } from '../lib/budget';
 import { dayOfMonth, friendlyDate, monthFor, periodLabel, shortDate, weekday } from '../lib/dates';
 import { useLinks } from '../lib/focus';
 
 export function Month() {
-  const { state, today, money, open, category } = useApp();
+  const { state, today, money, open, category, look } = useApp();
   const { active, pinned, mark, link } = useLinks();
   const period = monthFor(today, state.settings.monthStartDay);
   const days = daysOf(state, period);
@@ -21,6 +22,23 @@ export function Month() {
     ].filter(Boolean);
     return parts.length ? parts.join(', ') : d.date > today ? 'Nothing due' : 'Nothing spent';
   };
+  const tip = (d: Day) => {
+    const paidBills = new Set(d.bills.flatMap((b) => b.paymentIds));
+    const by = new Map<string, number>();
+    for (const t of d.transactions) if (t.type === 'expense' && !paidBills.has(t.id)) by.set(t.categoryId, (by.get(t.categoryId) ?? 0) + t.amountCents);
+    const none = !d.incomeCents && !d.bills.length && !by.size;
+    return (
+      <TipCard
+        title={d.date === today ? `Today, ${shortDate(d.date)}` : shortDate(d.date)}
+        rows={[
+          d.incomeCents > 0 && ['Pay', `▲ ${money(d.incomeCents)}`],
+          ...d.bills.map((b): [string, string] => [`${b.item.name}${b.paid ? '' : ', due'}`, money(b.amountCents)]),
+          ...[...by].map(([id, cents]): [string, string, string] => [category(id), money(cents), look(id).colour]),
+          none && [d.date > today ? 'Nothing due' : 'Nothing spent', ''],
+        ]}
+      />
+    );
+  };
   const chosen = days.find((d) => `day:${d.date}` === active);
   const next = days.find((d) => d.date >= today && d.bills.some((b) => !b.paid));
 
@@ -32,7 +50,7 @@ export function Month() {
           const empty = !d.incomeCents && !d.bills.length && !d.spentCents;
           const cats = d.transactions.map((t) => `cat:${t.categoryId}`);
           const keys = [`day:${d.date}`, ...cats, ...d.bills.flatMap((b) => ['bills', `bill:${b.item.id}`]), ...(d.incomeCents ? ['income'] : []), ...(d.spentCents ? ['spent'] : [])];
-          const linked = link(keys, `${shortDate(d.date)}: ${words(d)}`);
+          const linked = link(keys, tip(d));
           return (
             <button
               key={d.date}
@@ -57,7 +75,7 @@ export function Month() {
       <div className="cal-key" aria-hidden="true">
         <span><i className="pay" /> Payday</span>
         <span><i className="bill" /> Bill</span>
-        <span><i className="heat" /> Spending</span>
+        <span><i className="heat" /> Spending, up to {money(Math.round(most / 100) * 100)} a day</span>
       </div>
       <div className="cal-say">
         {chosen ? (

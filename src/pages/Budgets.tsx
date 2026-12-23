@@ -1,16 +1,20 @@
 import { Check, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState, type CSSProperties, type FormEvent } from 'react';
-import { BudgetTag, CategoryTile, Empty } from '../components/bits';
+import { BudgetTag, CategoryTile, Empty, Panel } from '../components/bits';
+import { TipCard } from '../components/TipCard';
 import { newId, useApp } from '../lib/app-context';
-import { budgetRows, goalThisMonth, matchRecurring, spentByCategory, type RecurringRow } from '../lib/budget';
+import { budgetRows, goalThisMonth, matchRecurring, plannedByBudgets, safeToSpend, spentByCategory, type RecurringRow } from '../lib/budget';
 import { friendlyDate, monthFor, periodLabel, shortDate } from '../lib/dates';
 import { togglePaid } from '../lib/edits';
+import { useLinks } from '../lib/focus';
+import { goalLook } from '../lib/look';
 import { parseMoneyToCents, percentOf } from '../lib/money';
 import type { AppState } from '../types';
 
 export function Budgets() {
-  const { state, today, money, open, edit } = useApp();
+  const { state, today, money, open, edit, look, dark } = useApp();
   const period = monthFor(today, state.settings.monthStartDay);
+  const safe = safeToSpend(state, today);
   const { rows } = matchRecurring(state, period);
   const bills = rows.filter((r) => r.item.type === 'expense');
   const pay = rows.filter((r) => r.item.type === 'income');
@@ -57,14 +61,9 @@ export function Budgets() {
           <p>The plan behind Safe to Spend for {periodLabel(period).replace(/ (\d)/g, '\u00a0$1')}. Changes save as they are made.</p>
         </div>
       </div>
+      <Plan incomeCents={safe.incomeCents} billsCents={safe.billsCents} budgetsCents={total} savingsCents={safe.savingsCents} />
       <div className="two items-start">
-        <section className="s-card" aria-labelledby="limits-title">
-          <div className="card-head">
-            <div>
-              <h2 id="limits-title">Monthly Budgets</h2>
-              <p>{money(total)} across {budgets.length} {budgets.length === 1 ? 'category' : 'categories'}</p>
-            </div>
-          </div>
+        <Panel id="limits-title" tone="card-month" title="Monthly Budgets" sub={`${money(total)} across ${budgets.length} ${budgets.length === 1 ? 'category' : 'categories'}, ${money(plannedByBudgets(budgets, 0).plannedCents)} still to use`}>
           <ul className="rows">
             {state.categories
               .filter((c) => c.id !== 'cat_income')
@@ -79,6 +78,11 @@ export function Budgets() {
                         {money(spent.get(c.id) ?? 0)} spent
                         {row ? <>, {row.percent}% {row.status !== 'ok' && <BudgetTag row={row} />}</> : null}
                       </span>
+                      {row && (
+                        <span className="bar" aria-hidden="true" style={{ '--c': look(c.id).colour } as CSSProperties}>
+                          <span style={{ width: `${Math.min(100, row.percent)}%` }}>{row.leftCents < 0 && <i style={{ width: `${(-row.leftCents / row.spentCents) * 100}%` }} />}</span>
+                        </span>
+                      )}
                     </span>
                     <BudgetInput id={c.id} name={c.name} cents={c.monthlyBudgetCents ?? 0} />
                     {inUse(state, c.id) || c.id === 'cat_other' ? (
@@ -100,44 +104,40 @@ export function Budgets() {
               })}
           </ul>
           <AddCategory />
-        </section>
+        </Panel>
 
         <div className="grid gap-4">
-          <section className="s-card" aria-labelledby="bills-title">
-            <div className="card-head">
-              <div>
-                <h2 id="bills-title">Regular Bills and Pay</h2>
-                <p>{money(sum(bills))} in bills, {money(sum(pay))} in pay</p>
-              </div>
-              <button type="button" className="s-btn" onClick={() => open({ kind: 'recurring' })}>
-                <Plus size={17} aria-hidden="true" /> Add
-              </button>
-            </div>
+          <Panel
+            id="bills-title"
+            tone="card-bills"
+            title="Regular Bills and Pay"
+            sub={`${money(sum(bills))} in bills, ${money(sum(pay))} in pay`}
+            extra={<button type="button" className="add" aria-label="Add Bill or Pay" onClick={() => open({ kind: 'recurring' })}><Plus size={16} aria-hidden="true" /> Add</button>}
+          >
             {rows.length === 0 ? (
               <Empty title="Nothing Regular Yet">Add pay, rent and subscriptions so they are counted every month.</Empty>
             ) : (
               <ul className="rows">{[...bills, ...pay].map(regular)}</ul>
             )}
-          </section>
+          </Panel>
 
-          <section className="s-card" aria-labelledby="goals-title">
-            <div className="card-head">
-              <div>
-                <h2 id="goals-title">Savings Goals</h2>
-                <p>{money(state.goals.reduce((s, g) => s + goalThisMonth(g), 0))} set aside this month</p>
-              </div>
-              <button type="button" className="s-btn" onClick={() => open({ kind: 'goal' })}>
-                <Plus size={17} aria-hidden="true" /> Add
-              </button>
-            </div>
+          <Panel
+            id="goals-title"
+            tone="card-goals"
+            title="Savings Goals"
+            sub={`${money(safe.savingsCents)} set aside this month`}
+            extra={<button type="button" className="add" aria-label="Add Goal" onClick={() => open({ kind: 'goal' })}><Plus size={16} aria-hidden="true" /> Add</button>}
+          >
             {state.goals.length === 0 ? (
               <Empty title="No Goals Yet">Pick something to save for and a monthly amount.</Empty>
             ) : (
               <ul className="rows">
                 {state.goals.map((g) => {
                   const percent = percentOf(g.savedCents, g.targetCents);
+                  const { colour, icon: Icon } = goalLook(g, dark);
                   return (
-                    <li key={g.id} className="grid grid-cols-[minmax(0,1fr)_auto_42px] items-center gap-x-3 gap-y-2 py-3">
+                    <li key={g.id} className="goal-edit" style={{ '--c': colour } as CSSProperties}>
+                      <span className="tile" aria-hidden="true"><Icon /></span>
                       <span className="min-w-0">
                         <span className="block truncate font-semibold">{g.name}</span>
                         <span className="num block text-[14px] text-dim">
@@ -148,15 +148,15 @@ export function Budgets() {
                       <button type="button" className="icon-btn" aria-label={`Edit ${g.name}`} onClick={() => open({ kind: 'goal', id: g.id })}>
                         <Pencil />
                       </button>
-                      <span className="bar col-span-3" aria-hidden="true">
-                        <span style={{ width: `${Math.min(100, percent)}%`, '--c': 'var(--b-saved)' } as CSSProperties} />
+                      <span className="bar" aria-hidden="true">
+                        <span style={{ width: `${Math.min(100, percent)}%` }} />
                       </span>
                     </li>
                   );
                 })}
               </ul>
             )}
-          </section>
+          </Panel>
         </div>
       </div>
     </>
@@ -207,5 +207,47 @@ function AddCategory() {
       <input className="input" aria-label="New category name" placeholder="New category" value={name} onChange={(e) => setName(e.target.value)} />
       <button type="submit" className="s-btn whitespace-nowrap">Add Category</button>
     </form>
+  );
+}
+
+/** One bar for the whole month's income, split by what it is planned for. */
+function Plan({ incomeCents, billsCents, budgetsCents, savingsCents }: { incomeCents: number; billsCents: number; budgetsCents: number; savingsCents: number }) {
+  const { money } = useApp();
+  const { mark, link, active } = useLinks();
+  const planned = billsCents + budgetsCents + savingsCents;
+  const left = incomeCents - planned;
+  const all = Math.max(incomeCents, planned);
+  if (!all) return null;
+  const parts = [
+    { key: 'bills', name: 'Bills', cents: billsCents, colour: 'var(--b-bills)' },
+    { key: 'spent', name: 'Budgets', cents: budgetsCents, colour: 'var(--b-income)' },
+    { key: 'savings', name: 'Savings', cents: savingsCents, colour: 'var(--b-saved)' },
+    { key: 'safe', name: 'Left Over', cents: Math.max(0, left), colour: 'var(--b-hero-edge)' },
+  ].filter((p) => p.cents > 0);
+  const linkFor = (p: (typeof parts)[number]) =>
+    link([p.key], <TipCard title={p.name} rows={[['Each month', money(p.cents), p.colour], incomeCents > 0 && ['Share of income', `${percentOf(p.cents, incomeCents)}%`]]} />);
+  return (
+    <section className="card card-safe plan" aria-labelledby="plan-title">
+      <div className="card-in">
+        <div className="card-head">
+          <div>
+            <h2 id="plan-title">The Plan for {money(incomeCents)}</h2>
+            <p>{left < 0 ? `${money(-left)} more is planned than comes in` : incomeCents ? `${percentOf(savingsCents, incomeCents)}% of income goes to savings` : 'Add regular pay to plan against'}</p>
+          </div>
+        </div>
+        <div className="plan-bar" aria-hidden="true">
+          {parts.map((p) => <span key={p.key} className={mark([p.key]) === 'dim' ? 'dim' : ''} {...linkFor(p)} style={{ flexGrow: p.cents, background: p.colour }} />)}
+        </div>
+        <ul className="plan-key">
+          {parts.map((p) => (
+            <li key={p.key} className={mark([p.key])} {...linkFor(p)}>
+              <button type="button" data-pin aria-pressed={active === p.key}><i style={{ background: p.colour }} />{p.name}</button>
+              <b>{money(p.cents)}</b>
+              {incomeCents > 0 && <span>{percentOf(p.cents, incomeCents)}%</span>}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
   );
 }

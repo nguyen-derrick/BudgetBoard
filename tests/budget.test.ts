@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { budgetRows, goalThisMonth, matchRecurring, monthlyTotals, safeToSpend, whereMoneyWent } from '../src/lib/budget';
+import { averageSaved, budgetRows, everydayPace, goalThisMonth, matchRecurring, monthlyFlow, safeToSpend, savedOverTime, whereMoneyWent } from '../src/lib/budget';
 import { addDays, monthFor } from '../src/lib/dates';
 import { percentChange, percentOf } from '../src/lib/money';
 import { buildEmpty, buildSample } from '../src/lib/sample';
@@ -113,7 +113,7 @@ describe('sample month', () => {
       const s = buildSample(day);
       const safe = safeToSpend(s, day);
       const money = [safe.incomeCents, safe.billsCents, safe.spentCents, safe.savingsCents, safe.safeCents];
-      expect(money, day).toEqual([420000, 186300, 94700, 75000, 64000]);
+      expect(money, day).toEqual([520000, 186300, 94700, 175000, 64000]);
       expect(safe.unpaid.map((r) => r.item.name), day).toEqual(['Internet', 'Phone']);
       expect(safe.daysLeft, day).toBeGreaterThanOrEqual(5);
 
@@ -138,14 +138,71 @@ describe('sample month', () => {
       expect(w.totalCents, day).toBe(94700);
       expect(w.change, day).toBe(-8);
       expect(w.rows.map((r) => [r.categoryId, r.change]), day).toEqual([
-        ['cat_gro', -8], ['cat_eat', 23], ['cat_shop', -36], ['cat_fun', 21], ['cat_trans', -16], ['cat_health', 10],
+        ['cat_gro', -8], ['cat_eat', -11], ['cat_shop', -20], ['cat_fun', 21], ['cat_trans', -8], ['cat_health', 10],
       ]);
     }
   });
 
-  it('brings in more than goes out in every month shown', () => {
-    const months = monthlyTotals(buildSample('2026-12-23'), '2026-12-23', 6);
-    expect(months).toHaveLength(6);
-    for (const m of months) expect(m.netCents).toBeGreaterThan(0);
+  it('saves about a third of income every month, and no two months are alike', () => {
+    for (const day of ['2027-01-31', '2027-03-01', '2028-02-29', '2026-12-23']) {
+      const s = buildSample(day);
+      const flow = monthlyFlow(s, day, 6);
+      expect(flow).toHaveLength(6);
+      expect(flow.map((m) => m.current)).toEqual([false, false, false, false, false, true]);
+      for (const m of flow) {
+        expect(m.billsCents + m.everydayCents + m.savedCents).toBe(m.incomeCents);
+        expect(m.rate).toBeGreaterThanOrEqual(28);
+      }
+      expect(flow.slice(0, 5).map((m) => m.savedCents)).toEqual([158317, 145787, 183542, 179090, 194607]);
+      expect(averageSaved(flow)).toEqual({ savedCents: 172269, rate: 34, months: 5 });
+      // The merchants differ too, not only the amounts.
+      const shops = flow.slice(0, 5).map((m) => s.transactions.filter((t) => !t.recurringId && t.date >= m.period.min && t.date <= m.period.max).map((t) => t.merchant).join());
+      expect(new Set(shops).size).toBe(5);
+    }
+  });
+
+  it('grows the total saved to what the goals hold, then adds this month’s plan', () => {
+    for (const day of ['2027-01-31', '2028-02-29', '2026-12-23']) {
+      const s = buildSample(day);
+      const saved = savedOverTime(s, day)!;
+      expect(saved).toMatchObject({ startCents: 1636657, endCents: 2498000, gainCents: 861343, gainPercent: 53 });
+      expect(saved.endCents).toBe(s.goals.reduce((n, g) => n + g.savedCents, 0));
+      expect(saved.points).toHaveLength(7);
+      expect(saved.points[6]).toMatchObject({ planned: true, addedCents: 175000, cents: 2673000 });
+      for (let i = 1; i < 7; i++) {
+        expect(saved.points[i].cents).toBeGreaterThan(saved.points[i - 1].cents);
+        expect(saved.points[i].date > saved.points[i - 1].date).toBe(true);
+      }
+    }
+  });
+});
+
+describe('cash flow', () => {
+  const pay = { type: 'income' as const, categoryId: 'cat_income' };
+  const months = blank({
+    recurring: [bill('r', 'Rent', 100000)],
+    transactions: [
+      tx('a', '2026-03-01', 'Pay', 300000, pay), tx('b', '2026-03-02', 'Rent', 110000), tx('c', '2026-03-09', 'Shop', 40000),
+      tx('d', '2026-04-01', 'Pay', 100000, pay), tx('e', '2026-04-02', 'Rent', 100000), tx('f', '2026-04-09', 'Shop', 20000),
+      tx('g', '2026-05-01', 'Pay', 300000, pay), tx('h', '2026-05-28', 'Shop', 5000),
+    ],
+  });
+  it('splits each month, skips empty ones at the start, and allows a short month', () => {
+    expect(monthlyFlow(months, '2026-05-20', 6).map((m) => [m.billsCents, m.everydayCents, m.savedCents, m.rate])).toEqual([
+      [110000, 40000, 150000, 50], [100000, 20000, -20000, -20], [0, 0, 300000, 100],
+    ]);
+  });
+  it('leaves the unfinished month out of the average', () => {
+    expect(averageSaved(monthlyFlow(months, '2026-05-20', 6))).toEqual({ savedCents: 65000, rate: 33, months: 2 });
+    expect(averageSaved(monthlyFlow(months, '2026-03-20', 6))).toBeNull();
+    expect(savedOverTime(months, '2026-03-20')).toBeNull();
+    expect(monthlyFlow(blank({}), '2026-05-20', 6)).toEqual([]);
+  });
+  it('starts at zero when the goals hold less than was kept, and can go down', () => {
+    expect(savedOverTime(months, '2026-05-20')!.points.map((p) => p.cents)).toEqual([0, 150000, 130000]);
+    expect(savedOverTime(months, '2026-05-20')!.gainPercent).toBeNull();
+  });
+  it('adds up everyday spending by day without bills', () => {
+    expect(everydayPace(months, monthFor('2026-03-01', 1), 10)).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 40000, 40000]);
   });
 });
