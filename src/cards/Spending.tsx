@@ -1,26 +1,28 @@
-import { Plus, Trash2 } from 'lucide-react';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { Plus } from 'lucide-react';
+import { useRef, useState, type CSSProperties } from 'react';
 import { Card } from '../components/Card';
 import { Change } from '../components/bits';
 import { SpendingDonut, type Slice } from '../components/charts';
 import { Editable } from '../components/Editable';
+import { LookEditor } from '../components/LookEditor';
+import { CategoryTip } from '../components/tips';
 import { newId, useApp } from '../lib/app-context';
 import { budgetRows, safeToSpend, whereMoneyWent } from '../lib/budget';
 import { removeCategory, updateCategory } from '../lib/edits';
 import { useLinks } from '../lib/focus';
-import { COLOURS, ICONS } from '../lib/look';
+import { COLOURS } from '../lib/look';
 import { formatMoney, percentOf } from '../lib/money';
 import { useSlide } from '../lib/slide';
 
 type Row = { id: string; limit: number; spent: number; percent: number; status: 'over' | 'close' | 'ok' | 'none'; change: number | null | undefined };
 
 export function Spending() {
-  const { state, today, money, category, look, edit } = useApp();
+  const { state, today, category, look, edit } = useApp();
   const { active, point, pin } = useLinks();
   const whole = (cents: number) => formatMoney(cents, state.settings.currency, false);
   const [open, setOpen] = useState<string | null>(null);
   const canvas = useRef<HTMLDivElement>(null);
-  const { period, daysLeft } = safeToSpend(state, today);
+  const { period } = safeToSpend(state, today);
   const went = whereMoneyWent(state, today);
   const budgets = budgetRows(state, period);
 
@@ -37,13 +39,6 @@ export function Spending() {
   const slices: Slice[] = went.rows.map((r) => ({ id: r.categoryId, name: category(r.categoryId), cents: r.spentCents, colour: look(r.categoryId).colour }));
   const at = slices.findIndex((s) => `cat:${s.id}` === active);
   const shown = at < 0 ? null : went.rows[at];
-  const tipFor = (r: Row) => {
-    const left = r.limit - r.spent;
-    if (r.status === 'none') return `${money(r.spent)} spent, no limit yet`;
-    if (left < 0) return `${money(-left)} over the limit`;
-    return `${money(left)} left, about ${money(Math.floor(left / daysLeft / 100) * 100)} a day`;
-  };
-
   const add = () => {
     const id = newId('cat');
     const used = new Set(rows.map((r) => look(r.id).colourName));
@@ -67,14 +62,10 @@ export function Spending() {
               slices={slices}
               active={at < 0 ? null : at}
               onActive={(i) => {
-                const r = i === null ? undefined : rows.find((x) => x.id === slices[i].id);
-                if (i === null || !r) point(null);
-                else if (`cat:${slices[i].id}` !== active) point(`cat:${slices[i].id}`, tipFor(r), canvas.current?.getBoundingClientRect());
+                if (i === null) point(null);
+                else if (`cat:${slices[i].id}` !== active) point(`cat:${slices[i].id}`, <CategoryTip id={slices[i].id} />, canvas.current?.getBoundingClientRect());
               }}
-              onPick={(i) => {
-                const r = rows.find((x) => x.id === slices[i].id);
-                pin(`cat:${slices[i].id}`, r && tipFor(r), canvas.current?.getBoundingClientRect());
-              }}
+              onPick={(i) => pin(`cat:${slices[i].id}`, <CategoryTip id={slices[i].id} />, canvas.current?.getBoundingClientRect())}
             />
           ) : (
             <span className="donut-empty" />
@@ -88,7 +79,7 @@ export function Spending() {
         <div className="spend-list">
           <ul>
             {rows.map((r) => (
-              <BudgetRow key={r.id} row={r} tip={tipFor(r)} open={open === r.id} onOpen={() => setOpen(open === r.id ? null : r.id)} />
+              <BudgetRow key={r.id} row={r} open={open === r.id} onOpen={() => setOpen(open === r.id ? null : r.id)} />
             ))}
           </ul>
         </div>
@@ -97,7 +88,7 @@ export function Spending() {
   );
 }
 
-function BudgetRow({ row, tip, open, onOpen }: { row: Row; tip: string; open: boolean; onOpen: () => void }) {
+function BudgetRow({ row, open, onOpen }: { row: Row; open: boolean; onOpen: () => void }) {
   const { state, category, look, money, edit, preview } = useApp();
   const { mark, link, active } = useLinks();
   const track = useRef<HTMLSpanElement>(null);
@@ -125,7 +116,7 @@ function BudgetRow({ row, tip, open, onOpen }: { row: Row; tip: string; open: bo
   const inside = Math.min(row.spent, row.limit);
 
   return (
-    <li className={`cat ${mark([key, 'spent'])} ${slide.dragging ? 'sliding' : ''}`} {...link([key, 'spent'], tip)} style={{ '--c': colour } as CSSProperties}>
+    <li className={`cat ${mark([key, 'spent'])} ${slide.dragging ? 'sliding' : ''}`} {...link([key, 'spent'], <CategoryTip id={row.id} />)} style={{ '--c': colour } as CSSProperties}>
       <button type="button" className="tile" aria-label={`Change the name, colour or icon of ${name}`} aria-expanded={open} onClick={onOpen}>
         <Icon aria-hidden="true" />
       </button>
@@ -156,71 +147,16 @@ function BudgetRow({ row, tip, open, onOpen }: { row: Row; tip: string; open: bo
           {row.limit > 0 ? money(row.limit) : 'Set a Limit'}
         </Editable>
       </span>
-      {open && <CategoryEditor id={row.id} onDone={onOpen} />}
+      {open && (
+        <LookEditor
+          id={row.id}
+          name={name}
+          look={look(row.id)}
+          onChange={(change, message) => edit((s) => updateCategory(s, row.id, change), message)}
+          onDelete={row.id === 'cat_other' ? undefined : () => edit((s) => removeCategory(s, row.id), `${name} deleted, its spending moved to Other`)}
+          onDone={onOpen}
+        />
+      )}
     </li>
-  );
-}
-
-function CategoryEditor({ id, onDone }: { id: string; onDone: () => void }) {
-  const { category, look, edit, dark } = useApp();
-  const input = useRef<HTMLInputElement>(null);
-  const done = useRef(onDone);
-  done.current = onDone;
-  const name = category(id);
-  const now = look(id);
-  useEffect(() => {
-    input.current?.focus({ preventScroll: true });
-    input.current?.select();
-    // Clicking anywhere else closes it. The row's own button already does.
-    const away = (e: PointerEvent) => {
-      const at = e.target as HTMLElement;
-      if (!input.current?.closest('.cat')?.contains(at) && !at.closest('.toast')) done.current();
-    };
-    document.addEventListener('pointerdown', away);
-    return () => document.removeEventListener('pointerdown', away);
-  }, []);
-  const rename = () => {
-    const text = input.current?.value.trim();
-    if (text && text !== name) edit((s) => updateCategory(s, id, { name: text }), `Renamed to ${text}`);
-    else if (input.current) input.current.value = name;
-  };
-
-  return (
-    <div className="cat-edit">
-      <label className="field">
-        Name
-        <input ref={input} className="input" defaultValue={name} maxLength={30} onBlur={rename} onKeyDown={(e) => { if (e.key === 'Enter') { rename(); onDone(); } if (e.key === 'Escape') onDone(); }} />
-      </label>
-      <fieldset className="field">
-        <legend>Colour</legend>
-        <div className="swatches">
-          {Object.entries(COLOURS).map(([c, hex]) => (
-            <label key={c} className="swatch" title={c} style={{ '--sw': hex[dark ? 1 : 0] } as CSSProperties}>
-              <input type="radio" name={`colour-${id}`} aria-label={c} checked={now.colourName === c} onChange={() => edit((s) => updateCategory(s, id, { colour: c }), `${name} is now ${c.toLowerCase()}`)} />
-              <span aria-hidden="true" />
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <fieldset className="field">
-        <legend>Icon</legend>
-        <div className="icons">
-          {Object.entries(ICONS).map(([n, Icon]) => (
-            <label key={n} title={n}>
-              <input type="radio" name={`icon-${id}`} aria-label={n} checked={now.iconName === n} onChange={() => edit((s) => updateCategory(s, id, { icon: n }), `${name} icon changed`)} />
-              <span aria-hidden="true"><Icon size={20} /></span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <div className="cat-edit-end">
-        {id !== 'cat_other' && (
-          <button type="button" className="s-btn danger" onClick={() => { onDone(); edit((s) => removeCategory(s, id), `${name} deleted, its spending moved to Other`); }}>
-            <Trash2 size={17} aria-hidden="true" /> Delete
-          </button>
-        )}
-        <button type="button" className="s-btn" onClick={onDone}>Done</button>
-      </div>
-    </div>
   );
 }

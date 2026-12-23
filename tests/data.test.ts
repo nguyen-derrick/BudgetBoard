@@ -87,6 +87,14 @@ describe('saved data', () => {
     expect(s.categories).toEqual(old.categories);
     expect(s).toMatchObject({ recurring: [], goals: [], settings: { currency: 'USD', monthStartDay: 1 } });
   });
+  it('updates an untouched sample from an earlier visit, and keeps one that was edited', () => {
+    const was = { ...buildSample('2026-12-01'), goals: [{ id: 'goal_trip', name: 'Trip to Japan', targetCents: 300000, savedCents: 225000, monthlyCents: 25000 }] };
+    expect(readState(JSON.stringify(was), today)).toEqual(buildSample(today));
+    const mine = { ...was, sampleDate: undefined };
+    const s = readState(JSON.stringify(mine), today);
+    expect(s.goals).toEqual(was.goals);
+    expect(s.transactions).toEqual(was.transactions);
+  });
   it('keeps the old sample if a budget was changed', () => {
     const categories = [{ ...old.categories[0], monthlyBudgetCents: 170000 }];
     expect(readState(JSON.stringify({ ...old, categories }), today).sampleDate).toBeUndefined();

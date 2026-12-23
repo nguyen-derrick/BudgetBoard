@@ -1,18 +1,14 @@
 import { useRef, useState, type CSSProperties } from 'react';
 import { Card } from '../components/Card';
 import { Editable } from '../components/Editable';
+import { TipCard, type TipRow } from '../components/TipCard';
 import { newId, useApp } from '../lib/app-context';
-import { budgetRows, matchRecurring, plannedByBudgets, safeToSpend, whereMoneyWent } from '../lib/budget';
+import { goalThisMonth, matchRecurring, safeToSpend, whereMoneyWent } from '../lib/budget';
 import { savingsLimit, setIncome, setSavings } from '../lib/edits';
 import { useLinks } from '../lib/focus';
-import { formatMoney, parseMoneyToCents, percentOf } from '../lib/money';
+import { goalLook } from '../lib/look';
+import { arrow, formatMoney, parseMoneyToCents, percentOf } from '../lib/money';
 import { useSlide } from '../lib/slide';
-import type { AppState } from '../types';
-
-function figures(state: AppState, today: string) {
-  const safe = safeToSpend(state, today);
-  return { safe, ...plannedByBudgets(budgetRows(state, safe.period), safe.safeCents) };
-}
 
 /** A small arrow with how much a figure has just moved. */
 function Moved({ by }: { by: number }) {
@@ -30,8 +26,8 @@ function Moved({ by }: { by: number }) {
 export function Safe() {
   const { state, before, today, money, isSample, open, board } = useApp();
   const [price, setPrice] = useState('');
-  const { safe, plannedCents, freeCents } = figures(state, today);
-  const was = before ? figures(before, today) : null;
+  const safe = safeToSpend(state, today);
+  const was = before ? safeToSpend(before, today) : null;
   const { safeCents, daysLeft, perDayCents } = safe;
   const priceCents = Math.max(0, parseMoneyToCents(price));
   const after = safeCents - priceCents;
@@ -61,7 +57,7 @@ export function Safe() {
           <div className="safe-left">
             <div className="safe-line">
               <span className={`safe-num ${number.length > 6 ? 'long' : number.length > 4 ? 'mid' : ''} ${over ? 'minus' : ''}`}>{number}</span>
-              <Moved by={was ? safeCents - was.safe.safeCents : 0} />
+              <Moved by={was ? safeCents - was.safeCents : 0} />
             </div>
             <p className="safe-say">
               {blank ? (
@@ -72,11 +68,8 @@ export function Safe() {
                 <><b>About {money(perDayCents)} a day</b> {daysLeft === 1 ? 'today' : `for the next ${daysLeft} days`}</>
               )}
             </p>
-            {plannedCents > 0 && !over && !blank && (
-              <p className="safe-free">
-                {freeCents >= 0 ? <>Budgets may use {money(plannedCents)}, so <b>{money(freeCents)} is free</b></> : <>Budgets plan <b>{money(-freeCents)} more</b> than this</>}
-                <Moved by={was && was.safe.safeCents === safeCents ? freeCents - was.freeCents : 0} />
-              </p>
+            {!over && safe.savingsCents > 0 && safe.incomeCents > 0 && (
+              <p className="safe-kept"><b className="gain">▲ {money(safe.savingsCents)} saved</b> this month, {percentOf(safe.savingsCents, safe.incomeCents)}% of income</p>
             )}
             <div className="fit">
               <div>
@@ -102,10 +95,10 @@ export function Safe() {
 /* Income fills the whole width. Bills, spending and savings each take their
    part from the left, and what is left on the right is safe. */
 function Steps({ priceCents, hint }: { priceCents: number; hint: boolean }) {
-  const { state, today, edit, preview, open, look, money } = useApp();
+  const { state, today, edit, preview, open, look, money, dark } = useApp();
   const { mark, link, active } = useLinks();
   const track = useRef<HTMLSpanElement>(null);
-  const { incomeCents, billsCents, spentCents, savingsCents, safeCents, period, unpaid } = safeToSpend(state, today);
+  const { incomeCents, billsCents, spentCents, savingsCents, safeCents, period, unpaid, perDayCents, daysLeft } = safeToSpend(state, today);
   const went = whereMoneyWent(state, today);
   const rows = matchRecurring(state, period).rows;
   const pay = rows.filter((r) => r.item.type === 'income');
@@ -131,11 +124,10 @@ function Steps({ priceCents, hint }: { priceCents: number; hint: boolean }) {
   const focused = active?.startsWith('cat:') ? went.rows.find((r) => `cat:${r.categoryId}` === active) : undefined;
   const beforeFocused = focused ? went.rows.slice(0, went.rows.indexOf(focused)).reduce((s, r) => s + r.spentCents, 0) : 0;
   const trying = priceCents > 0 && safeCents > 0 ? Math.min(1, priceCents / safeCents) : 0;
-  const incomeTip = pay.length ? `${pay.filter((p) => p.paid).length} of ${pay.length} paydays in` : 'No regular pay yet';
-  const change = went.change === null || went.change === 0 ? '' : `, ${went.change > 0 ? 'up' : 'down'} ${Math.abs(went.change)}% on last month`;
+  const share = (cents: number): TipRow => ['Share of income', `${percentOf(cents, incomeCents)}%`];
 
-  const row = (key: string, name: string, tone: string, from: number, width: number, keys: string[], tip: string, value: React.ReactNode, more?: React.ReactNode) => (
-    <li className={`step ${tone} ${mark([key, ...keys])}`} {...link([key, ...keys], tip)}>
+  const row = (key: string, name: string, tone: string, from: number, width: number, keys: string[], tips: (TipRow | false)[], value: React.ReactNode, more?: React.ReactNode) => (
+    <li className={`step ${tone} ${mark([key, ...keys])}`} {...link([key, ...keys], <TipCard title={name.replace(/^[−=] /, '')} rows={tips} />)}>
       <button type="button" className="step-name" data-pin aria-pressed={active === key}>{name}</button>
       <span className="step-value">{value}</span>
       <span className="step-track" ref={key === 'savings' ? track : undefined}>
@@ -145,6 +137,11 @@ function Steps({ priceCents, hint }: { priceCents: number; hint: boolean }) {
           )}
           {key === 'safe' && trying > 0 && <span className="try" style={{ width: `${trying * 100}%` }} />}
         </span>
+        {key !== 'income' && width > 0 && incomeCents > 0 && (
+          <span className={`step-share ${100 - ((from + width) / range) * 100 >= 20 ? 'after' : 'ahead'}`} style={{ '--from': pct(from), '--to': pct(from + width) } as CSSProperties} aria-hidden="true">
+            {percentOf(width, incomeCents)}%
+          </span>
+        )}
         {more}
       </span>
     </li>
@@ -153,19 +150,19 @@ function Steps({ priceCents, hint }: { priceCents: number; hint: boolean }) {
   return (
     <div className={`steps-box ${slide.dragging ? 'sliding' : ''}`}>
       <ul className="steps" aria-label="How it is worked out">
-        {row('income', 'Income', 'income', 0, incomeCents, [], incomeTip,
+        {row('income', 'Income', 'income', 0, incomeCents, [], [['This month', money(incomeCents)], pay.length > 0 && ['Paydays in', `${pay.filter((p) => p.paid).length} of ${pay.length}`]],
           <Editable label="Income this month" value={incomeCents} onSave={(c) => edit((s) => setIncome(s, c, period, today, () => newId('rec')), `Income set to ${money(c)}`)}>{whole(incomeCents)}</Editable>)}
         {row('bills', '− Bills', 'bills', 0, billsCents, bills.flatMap((b) => [`bill:${b.item.id}`, `cat:${b.item.categoryId}`]),
-          bills.length ? `${bills.filter((b) => b.paid).length} of ${bills.length} paid${toPay ? `, ${money(toPay)} to go` : ''}` : 'No bills yet', <b>{whole(billsCents)}</b>)}
-        {row('spent', '− Spent', 'spent', billsCents, spentCents, everyday, `${money(spentCents)} so far${change}`, <b>{whole(spentCents)}</b>)}
-        {row('savings', '− Savings', 'saved', billsCents + spentCents, savingsCents, state.goals.map((g) => `goal:${g.id}`), `${percentOf(savingsCents, incomeCents)}% of income, across ${state.goals.length} ${state.goals.length === 1 ? 'goal' : 'goals'}`,
+          [['Total', money(billsCents)], share(billsCents), bills.length > 0 && ['Paid', `${bills.filter((b) => b.paid).length} of ${bills.length}`], toPay > 0 && ['Still to pay', money(toPay)]], <b>{whole(billsCents)}</b>)}
+        {row('spent', '− Spent', 'spent', billsCents, spentCents, everyday, [['So far', money(spentCents)], share(spentCents), went.lastCents > 0 && ['Same days last month', `${money(went.lastCents)}, ${arrow(went.change)}`]], <b>{whole(spentCents)}</b>)}
+        {row('savings', '− Savings', 'saved', billsCents + spentCents, savingsCents, state.goals.map((g) => `goal:${g.id}`), [['Set aside', money(savingsCents)], share(savingsCents), ...state.goals.slice(0, 4).map((g): TipRow => [g.name, money(goalThisMonth(g)), goalLook(g, dark).colour])],
           state.goals.length ? (
             <Editable label="Savings this month" value={savingsCents} onSave={(c) => edit((s) => setSavings(s, c), `Savings set to ${money(Math.min(c, savingsLimit(state)))}`)}>{whole(savingsCents)}</Editable>
           ) : (
             <button type="button" className="ed" onClick={() => open({ kind: 'goal' })}>Add a Goal</button>
           ),
           state.goals.length > 0 && <span className="slide" style={{ left: pct(billsCents + spentCents + savingsCents) }} title="Drag to save more or less" {...slide.handle}><i /></span>)}
-        {row('safe', '= Safe', safeCents < 0 ? 'minus' : 'left', safeCents < 0 ? incomeCents : range - safeCents, Math.abs(safeCents), [], 'What remains until the month ends', <b>{whole(safeCents)}</b>)}
+        {row('safe', '= Safe', safeCents < 0 ? 'minus' : 'left', safeCents < 0 ? incomeCents : range - safeCents, Math.abs(safeCents), [], [[safeCents < 0 ? 'Over by' : 'Left to spend', money(Math.abs(safeCents))], share(Math.abs(safeCents)), safeCents > 0 && ['Each day', `About ${money(perDayCents)}`], ['Days left', daysLeft]], <b>{whole(safeCents)}</b>)}
       </ul>
       {hint && <p className="hint" style={{ '--i': 1 } as CSSProperties}>Tap any number to change it, or drag a handle</p>}
     </div>

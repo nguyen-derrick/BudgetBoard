@@ -244,6 +244,7 @@ export function GoalDialog({ id, onClose }: Props) {
     if (!name.trim()) return setError('Add a name.');
     if (!cents(target)) return setError('Enter a goal above zero.');
     const next: Goal = {
+      ...was,
       id: was?.id ?? newId('goal'),
       name: name.trim(),
       targetCents: cents(target),

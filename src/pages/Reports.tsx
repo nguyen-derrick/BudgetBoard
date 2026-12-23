@@ -1,30 +1,35 @@
 import { Download, FileText } from 'lucide-react';
-import { useState } from 'react';
-import { CategoryTile, Change, Empty } from '../components/bits';
-import { BalanceLines, MonthBars } from '../components/charts';
+import { useState, type CSSProperties } from 'react';
+import { CategoryTile, Change, Empty, Panel } from '../components/bits';
+import { PaceLines } from '../components/charts';
+import { FlowChart, SavedChart, SavedWords, Table } from '../components/Money';
+import { TipCard } from '../components/TipCard';
 import { useApp } from '../lib/app-context';
-import { monthlyTotals, runningBalance, whereMoneyWent } from '../lib/budget';
-import { addDays, daysBetween, monthName, monthsBefore, periodLabel, shortDate } from '../lib/dates';
+import { averageSaved, everydayPace, monthlyFlow, savedOverTime, whereMoneyWent } from '../lib/budget';
+import { addDays, daysBetween, monthFor, monthsBefore, shortDate } from '../lib/dates';
 import { downloadCSV, downloadPDF } from '../lib/download';
+import { useLinks } from '../lib/focus';
 
 export function Reports() {
-  const { state, today, money, category, say } = useApp();
+  const { state, today, money, category, look, say } = useApp();
+  const { mark, link, active } = useLinks();
   const [busy, setBusy] = useState(false);
-  const all = monthlyTotals(state, today, 6);
-  const firstUsed = all.findIndex((m) => m.incomeCents || m.expenseCents);
-  const months = firstUsed < 0 ? [] : all.slice(firstUsed);
-  const full = months.filter((m) => !m.current);
-  const average = full.length ? Math.round(full.reduce((s, m) => s + m.netCents, 0) / full.length) : null;
+  const months = monthlyFlow(state, today, 6);
+  const average = averageSaved(months);
+  const saved = savedOverTime(state, today);
 
-  const now = all[all.length - 1];
-  const lastPeriod = monthsBefore(now.period, 1);
-  const length = daysBetween(now.period.min, now.period.max) + 1;
-  const soFar = daysBetween(now.period.min, today) + 1;
-  const nowLine = runningBalance(state.transactions, now.period, length).map((v, i) => (i < soFar ? v : null));
+  const period = monthFor(today, state.settings.monthStartDay);
+  const lastPeriod = monthsBefore(period, 1);
+  const length = daysBetween(period.min, period.max) + 1;
   const lastLength = Math.min(length, daysBetween(lastPeriod.min, lastPeriod.max) + 1);
-  const lastLine = runningBalance(state.transactions, lastPeriod, lastLength);
-  const ahead = now.netCents - lastLine[Math.min(soFar, lastLine.length) - 1];
+  const now = everydayPace(state, period, daysBetween(period.min, today) + 1);
+  const last = everydayPace(state, lastPeriod, lastLength);
+  const days = Array.from({ length }, (_, i) => shortDate(addDays(period.min, i)));
+  const lastDay = last[lastLength - 1];
   const went = whereMoneyWent(state, today);
+  const gap = went.totalCents - went.lastCents;
+  const round = (c: number) => money(Math.round(Math.abs(c) / 100) * 100);
+  const most = Math.max(1, ...went.rows.map((x) => Math.max(x.spentCents, x.lastCents)));
 
   const getPDF = async () => {
     setBusy(true);
@@ -43,7 +48,7 @@ export function Reports() {
       <div className="page-head">
         <div>
           <h1>Reports</h1>
-          <p>Cash flow by month, what changed, and a PDF of this month to print or share.</p>
+          <p>What was saved, what changed, and a PDF of this month to print or share.</p>
         </div>
         <div className="s-actions">
           <button type="button" className="s-btn s-btn-main" onClick={getPDF} disabled={busy}>
@@ -60,85 +65,78 @@ export function Reports() {
       ) : (
         <div className="grid gap-4">
           <div className="two">
-            <section className="s-card" aria-labelledby="flow-title">
-              <div className="card-head">
-                <div>
-                  <h2 id="flow-title">{average === null ? 'Money In and Out' : average >= 0 ? `About ${money(Math.round(average / 100) * 100)} Kept Each Month` : 'More Going Out Than Coming In'}</h2>
-                  <p>{full.length ? `Cash flow, average of ${full.length === 1 ? 'the last full month' : `the last ${full.length} full months`}` : 'The first month is still under way'}</p>
-                </div>
-              </div>
-              <div className="legend mb-3">
-                <span><i style={{ background: 'var(--b-saved)' }} />Money In</span>
-                <span><i style={{ background: '#d98a04' }} />Money Out</span>
-              </div>
-              <div className="h-[250px]" role="img" aria-label="Bar chart of money in and out by month. The same numbers are in the table below.">
-                <MonthBars months={months.map((m) => ({ label: monthName(m.period), inCents: m.incomeCents, outCents: m.expenseCents }))} />
-              </div>
-              <details className="data mt-2">
-                <summary>View as a Table</summary>
-                <table className="tbl">
-                  <thead><tr><th scope="col">Month</th><th scope="col">In</th><th scope="col">Out</th><th scope="col">Kept</th></tr></thead>
-                  <tbody>
-                    {months.map((m) => (
-                      <tr key={m.period.min}>
-                        <td>{m.current ? 'So Far' : periodLabel(m.period)}</td>
-                        <td>{money(m.incomeCents)}</td>
-                        <td>{money(m.expenseCents)}</td>
-                        <td>{money(m.netCents)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </details>
-            </section>
-
-            <section className="s-card" aria-labelledby="run-title">
-              <div className="card-head">
-                <div>
-                  <h2 id="run-title">{ahead === 0 ? 'Level With Last Month' : `${money(Math.round(Math.abs(ahead) / 100) * 100)} ${ahead > 0 ? 'Ahead of' : 'Behind'} Last Month`}</h2>
-                  <p>Cash flow day by day, before savings</p>
-                </div>
-              </div>
-              <div className="legend mb-3">
-                <span><i style={{ background: 'var(--b-saved)' }} />This Month</span>
-                <span><i style={{ height: 0, borderTop: '2px dashed #a79c8c', borderRadius: 0, width: 18 }} />Last Month</span>
-              </div>
-              <div
-                className="h-[250px]"
-                role="img"
-                aria-label={`Line chart of the running balance. ${money(now.netCents)} so far this month, against ${money(now.netCents - ahead)} on the same day last month.`}
-              >
-                <BalanceLines
-                  labels={nowLine.map((_, i) => shortDate(addDays(now.period.min, i)))}
-                  now={nowLine}
-                  last={nowLine.map((_, i) => lastLine[i] ?? null)}
-                />
-              </div>
-            </section>
+            <Panel
+              id="flow-title"
+              title={!average ? 'Where the Money Goes' : average.savedCents >= 0 ? `${average.rate}% of Income Saved` : 'More Going Out Than Coming In'}
+              sub={average ? `About ${round(average.savedCents)} ${average.savedCents < 0 ? 'short' : 'saved'} a month, over ${average.months} full ${average.months === 1 ? 'month' : 'months'}` : 'The first month is still under way'}
+            >
+              <FlowChart months={months} table />
+            </Panel>
+            <Panel id="saved-title" tone="card-goals" title="Total Saved" sub={saved ? 'Dashed is what this month plans to add' : 'Fills in after the first full month'}>
+              {saved ? <><SavedWords saved={saved} /><SavedChart saved={saved} table /></> : <Empty title="Nothing Saved Yet">Add pay and spending to see savings build up.</Empty>}
+            </Panel>
           </div>
 
-          <section className="s-card" aria-labelledby="shift-title">
-            <div className="card-head">
-              <div>
-                <h2 id="shift-title">What Changed Since Last Month</h2>
-                <p>Everyday spending against the same days last month. Bills are left out.</p>
+          <div className="two">
+            <Panel
+              id="run-title"
+              title={!lastDay ? 'Everyday Spending' : gap === 0 ? 'Level With Last Month' : `${round(gap)} ${gap < 0 ? 'Less' : 'More'} Than Last Month`}
+              sub="Everyday spending so far. Bills are left out."
+            >
+              <div className="pace-chart plot">
+                <PaceLines days={days} now={now} last={days.map((_, i) => (lastDay ? last[i] ?? null : null))} />
               </div>
-            </div>
-            {went.rows.length === 0 ? (
-              <Empty title="Nothing Spent Yet">Everyday spending will show up here.</Empty>
-            ) : (
-              <ul className="rows grid gap-x-10 md:grid-cols-2">
-                {went.rows.map((r) => (
-                  <li key={r.categoryId} className="grid grid-cols-[38px_minmax(0,1fr)_auto_64px] items-center gap-3 py-2.5 md:[&:nth-child(2)]:border-t-0">
-                    <CategoryTile id={r.categoryId} />
-                    <span className="font-semibold">{category(r.categoryId)}</span>
-                    <span className="num">{money(r.spentCents)}</span>
-                    <Change value={r.change} what={category(r.categoryId)} />
-                  </li>
+              <Table head={['By', 'This Month', 'Last Month']}>
+                {days.map((d, i) => (i % 7 === 6 || i === now.length - 1 || i === length - 1) && (
+                  <tr key={d}>
+                    <th scope="row">{d}</th>
+                    <td>{now[i] === undefined ? '' : money(now[i])}</td>
+                    <td>{last[i] === undefined ? '' : money(last[i])}</td>
+                  </tr>
                 ))}
-              </ul>
-            )}
-          </section>
+              </Table>
+            </Panel>
+
+            <Panel id="shift-title" tone="card-month" title="What Changed" sub="Against the same days last month">
+              {went.rows.length === 0 ? (
+                <Empty title="Nothing Spent Yet">Everyday spending will show up here.</Empty>
+              ) : (
+                <>
+                  <ul className="shifts">
+                    {went.rows.map((x) => {
+                      const { colour } = look(x.categoryId);
+                      const key = `cat:${x.categoryId}`;
+                      const by = x.spentCents - x.lastCents;
+                      const tip = (
+                        <TipCard
+                          title={category(x.categoryId)}
+                          rows={[
+                            ['This month', money(x.spentCents), colour],
+                            ['Same days last month', money(x.lastCents)],
+                            by !== 0 && [by < 0 ? 'Less' : 'More', `${by < 0 ? '▼' : '▲'} ${money(Math.abs(by))}`],
+                            ['Share of spending', `${x.share}%`],
+                          ]}
+                        />
+                      );
+                      return (
+                        <li key={x.categoryId} className={`shift ${mark([key])}`} {...link([key], tip)} style={{ '--c': colour } as CSSProperties}>
+                          <CategoryTile id={x.categoryId} />
+                          <button type="button" data-pin aria-pressed={active === key}>{category(x.categoryId)}</button>
+                          <span className="num">{money(x.spentCents)}</span>
+                          <Change value={x.change} what={category(x.categoryId)} />
+                          <span className="shift-bar" aria-hidden="true">
+                            <span style={{ width: `${(x.spentCents / most) * 100}%` }} />
+                            {x.lastCents > 0 && <i style={{ left: `${(x.lastCents / most) * 100}%` }} />}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <p className="shift-key" aria-hidden="true"><i /> Last month</p>
+                </>
+              )}
+            </Panel>
+          </div>
         </div>
       )}
     </>

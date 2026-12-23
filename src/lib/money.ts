@@ -34,3 +34,10 @@ export function percentOf(part: number, whole: number) {
 export function percentChange(now: number, before: number) {
   return before > 0 ? Math.round(((now - before) / before) * 100) : null;
 }
+
+/** ▲ or ▼ with a percent, for use inside a sentence or a tip. */
+export function arrow(value: number | null) {
+  if (value === null) return 'New';
+  if (value === 0) return 'Same';
+  return `${value > 0 ? '▲' : '▼'} ${Math.abs(value)}%`;
+}

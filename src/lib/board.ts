@@ -26,6 +26,7 @@ export type Board = {
   cards: Placed[]; // only the cards on show, in order
   note: string;
   touched: boolean; // true after the first edit, which retires the hint
+  version: number;
 };
 
 const place = (...ids: string[]): Placed[] =>
@@ -33,13 +34,17 @@ const place = (...ids: string[]): Placed[] =>
 
 /** A "+" means wide. */
 export const LAYOUTS: Record<string, { about: string; cards: Placed[] }> = {
-  Planner: { about: 'Everything at a glance', cards: place('safe+', 'month', 'spending+', 'goals', 'bills', 'recent+') },
+  Planner: { about: 'Savings and spending together', cards: place('safe+', 'flow+', 'month', 'spending+', 'goals') },
   Simple: { about: 'Just the essentials', cards: place('safe+', 'recent', 'spending+') },
-  Saver: { about: 'Goals come first', cards: place('safe+', 'goals', 'flow+', 'note', 'spending+', 'bills') },
+  Saver: { about: 'Goals come first', cards: place('safe+', 'goals+', 'note', 'flow+', 'bills', 'spending+') },
 };
 
+/* The first default, before Cash Flow joined it. A board still set out like this moves to the new one, once. */
+const FIRST_DEFAULT = 'safe:true month:false spending:true goals:false bills:false recent:true';
+const VERSION = 2;
+
 export function freshBoard(): Board {
-  return { name: '', accent: 'amber', cards: LAYOUTS.Planner.cards.map((c) => ({ ...c })), note: '', touched: false };
+  return { name: '', accent: 'amber', cards: LAYOUTS.Planner.cards.map((c) => ({ ...c })), note: '', touched: false, version: VERSION };
 }
 
 const has = (list: object, key: unknown) => Object.keys(list).some((k) => k === key);
@@ -60,7 +65,9 @@ export function readBoard(raw: string | null): Board {
   const cards = (Array.isArray(saved.cards) ? saved.cards : [])
     .filter((c): c is Placed => Boolean(c) && typeof c === 'object' && has(CARDS, c.id) && !seen.has(c.id) && Boolean(seen.add(c.id)))
     .map((c) => ({ id: c.id, wide: Boolean(c.wide) }));
-  if (cards.length === 0) cards.push(...fresh.cards);
+  const setOut = cards.map((c) => `${c.id}:${c.wide}`).join(' ');
+  if (saved.version !== VERSION && setOut === FIRST_DEFAULT) cards.splice(0, cards.length, ...fresh.cards);
+  else if (cards.length === 0) cards.push(...fresh.cards);
   // The answer always has a place.
   else if (!seen.has('safe')) cards.unshift({ id: 'safe', wide: true });
 
@@ -70,6 +77,7 @@ export function readBoard(raw: string | null): Board {
     cards,
     note: typeof saved.note === 'string' ? saved.note.slice(0, 600) : '',
     touched: Boolean(saved.touched),
+    version: VERSION,
   };
 }
 

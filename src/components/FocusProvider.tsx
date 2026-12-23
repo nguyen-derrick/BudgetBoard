@@ -1,11 +1,25 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { FocusContext, type Tip } from '../lib/focus';
 
-function place(text: string, at: DOMRect): Tip {
-  const below = at.top < 130;
-  const half = Math.min(150, window.innerWidth / 2 - 8);
-  const x = Math.max(half + 8, Math.min(window.innerWidth - half - 8, at.left + at.width / 2));
-  return { text, x, y: below ? at.bottom + 8 : at.top - 8, below };
+/** Sits above what it describes, or below when there is no room, and always stays on screen. */
+function TipBox({ tip }: { tip: Tip }) {
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = box.current!;
+    const { width, height } = el.getBoundingClientRect();
+    const { at } = tip;
+    const left = Math.max(8, Math.min(window.innerWidth - width - 8, at.left + at.width / 2 - width / 2));
+    const above = at.top - height - 8;
+    const below = at.bottom + 8;
+    const top = above >= 8 ? above : below + height <= window.innerHeight - 8 ? below : 8;
+    el.style.left = `${left}px`;
+    el.style.top = `${top}px`;
+  }, [tip]);
+  return (
+    <div className="tip" role="tooltip" ref={box}>
+      {tip.body}
+    </div>
+  );
 }
 
 export function FocusProvider({ children }: { children: ReactNode }) {
@@ -13,18 +27,20 @@ export function FocusProvider({ children }: { children: ReactNode }) {
   const [pinned, setPinned] = useState<string | null>(null);
   const [tip, setTip] = useState<Tip | null>(null);
 
-  const point = useCallback((key: string | null, text?: string, at?: DOMRect) => {
+  const point = useCallback((key: string | null, body?: ReactNode, at?: DOMRect) => {
     setHover(key);
-    setTip(key && text && at ? place(text, at) : null);
+    setTip(key && body && at ? { body, at } : null);
   }, []);
-  const pin = useCallback((key: string, text?: string, at?: DOMRect) => {
+  const pin = useCallback((key: string, body?: ReactNode, at?: DOMRect) => {
     setPinned((was) => {
       const off = was === key;
-      setTip(!off && text && at ? place(text, at) : null);
+      setTip(!off && body && at ? { body, at } : null);
       if (off) setHover(null);
       return off ? null : key;
     });
   }, []);
+
+  const hint = useCallback((body: ReactNode, at?: DOMRect) => setTip(body && at ? { body, at } : null), []);
 
   useEffect(() => {
     const clear = () => {
@@ -54,15 +70,11 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     };
   }, [point]);
 
-  const tools = useMemo(() => ({ active: hover ?? pinned, pinned, point, pin }), [hover, pinned, point, pin]);
+  const tools = useMemo(() => ({ active: hover ?? pinned, pinned, point, pin, hint }), [hover, pinned, point, pin, hint]);
   return (
     <FocusContext.Provider value={tools}>
       {children}
-      {tip && (
-        <div className={`tip ${tip.below ? 'below' : ''}`} role="tooltip" style={{ left: tip.x, top: tip.y }}>
-          {tip.text}
-        </div>
-      )}
+      {tip && <TipBox tip={tip} />}
     </FocusContext.Provider>
   );
 }

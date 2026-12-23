@@ -117,7 +117,7 @@ export function spentByCategory(txs: Transaction[], period: Period) {
   return map;
 }
 
-export type CategorySpend = { categoryId: string; spentCents: number; share: number; change: number | null };
+export type CategorySpend = { categoryId: string; spentCents: number; share: number; lastCents: number; change: number | null };
 
 /** Everyday spending this month (bills left out), biggest first, with the change from the same days last month. */
 export function whereMoneyWent(state: AppState, today: string) {
@@ -135,10 +135,11 @@ export function whereMoneyWent(state: AppState, today: string) {
       categoryId,
       spentCents,
       share: percentOf(spentCents, totalCents),
+      lastCents: last.get(categoryId) ?? 0,
       change: percentChange(spentCents, last.get(categoryId) ?? 0),
     }))
     .sort((a, b) => b.spentCents - a.spentCents);
-  return { rows, totalCents, change: percentChange(totalCents, sum(last)) };
+  return { rows, totalCents, lastCents: sum(last), change: percentChange(totalCents, sum(last)) };
 }
 
 export type BudgetStatus = 'over' | 'close' | 'ok';
@@ -252,4 +253,73 @@ export function daysOf(state: AppState, period: Period): Day[] {
       spentCents: transactions.filter((t) => t.type === 'expense' && !matched.has(t.id)).reduce((s, t) => s + t.amountCents, 0),
     };
   });
+}
+
+export type FlowMonth = {
+  period: Period;
+  current: boolean; // still under way, counted up to today
+  incomeCents: number;
+  billsCents: number;
+  everydayCents: number;
+  savedCents: number; // what was kept; below zero when more went out than came in
+  rate: number; // saved as a percent of income
+};
+
+/** Each month's income, split into bills, everyday spending and what was kept. Skips empty months at the start. */
+export function monthlyFlow(state: AppState, today: string, count: number): FlowMonth[] {
+  const months = monthlyTotals(state, today, count).map((m) => {
+    const billsCents = matchRecurring(state, m.period)
+      .rows.filter((r) => r.item.type === 'expense' && r.paid)
+      .reduce((s, r) => s + state.transactions.filter((t) => r.paymentIds.includes(t.id) && (!m.current || t.date <= today)).reduce((n, t) => n + t.amountCents, 0), 0);
+    return {
+      period: m.period,
+      current: m.current,
+      incomeCents: m.incomeCents,
+      billsCents,
+      everydayCents: m.expenseCents - billsCents,
+      savedCents: m.netCents,
+      rate: percentOf(m.netCents, m.incomeCents),
+    };
+  });
+  const first = months.findIndex((m) => m.incomeCents || m.billsCents || m.everydayCents);
+  return first < 0 ? [] : months.slice(first);
+}
+
+/** The average full month. Null until one month is finished. */
+export function averageSaved(months: FlowMonth[]) {
+  const full = months.filter((m) => !m.current);
+  if (!full.length) return null;
+  const saved = full.reduce((s, m) => s + m.savedCents, 0);
+  return { savedCents: Math.round(saved / full.length), rate: percentOf(saved, full.reduce((s, m) => s + m.incomeCents, 0)), months: full.length };
+}
+
+export type SavedPoint = { date: string; cents: number; addedCents: number; planned: boolean };
+
+/**
+ * Total saved at the end of each full month, then this month's plan. Today's goals
+ * are the end point, and each month's kept money is taken off going back.
+ */
+export function savedOverTime(state: AppState, today: string, count = 6) {
+  const months = monthlyFlow(state, today, count);
+  const full = months.filter((m) => !m.current);
+  if (!full.length) return null;
+  const kept = full.reduce((s, m) => s + m.savedCents, 0);
+  const inGoals = state.goals.reduce((s, g) => s + g.savedCents, 0);
+  // Goals smaller than what was kept say nothing about the start, so it begins at zero.
+  const startCents = Math.max(0, inGoals - kept);
+  const points: SavedPoint[] = [{ date: monthsBefore(full[0].period, 1).max, cents: startCents, addedCents: 0, planned: false }];
+  for (const m of full) {
+    points.push({ date: m.period.max, cents: points[points.length - 1].cents + m.savedCents, addedCents: m.savedCents, planned: false });
+  }
+  const endCents = points[points.length - 1].cents;
+  const plan = state.goals.reduce((s, g) => s + goalThisMonth(g), 0);
+  const current = months.find((m) => m.current);
+  if (plan && current) points.push({ date: current.period.max, cents: endCents + plan, addedCents: plan, planned: true });
+  return { points, startCents, endCents, gainCents: endCents - startCents, gainPercent: percentChange(endCents, startCents) };
+}
+
+/** Everyday spending added up day by day, with bills left out. */
+export function everydayPace(state: AppState, period: Period, days: number) {
+  const { matched } = matchRecurring(state, period);
+  return runningBalance(state.transactions.filter((t) => t.type === 'expense' && !matched.has(t.id)), period, days).map((v) => Math.abs(v));
 }

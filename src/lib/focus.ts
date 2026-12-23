@@ -1,27 +1,29 @@
-import { createContext, useContext, type MouseEvent, type PointerEvent, type FocusEvent } from 'react';
+import { createContext, useContext, type FocusEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 
 /* Pointing at one thing lights up everything connected to it. Each element has
    keys such as "cat:cat_gro", "bills" or "day:2026-12-16". The first key is
    what it stands for; it lights up when any of its keys is the active one. */
 
-export type Tip = { text: string; x: number; y: number; below: boolean };
+export type Tip = { body: ReactNode; at: DOMRect };
 
 export type FocusTools = {
   active: string | null;
   pinned: string | null;
-  point: (key: string | null, tip?: string, at?: DOMRect) => void;
-  pin: (key: string, tip?: string, at?: DOMRect) => void;
+  point: (key: string | null, tip?: ReactNode, at?: DOMRect) => void;
+  pin: (key: string, tip?: ReactNode, at?: DOMRect) => void;
+  /** A tip on its own, without lighting anything up. */
+  hint: (tip: ReactNode, at?: DOMRect) => void;
 };
 
-export const FocusContext = createContext<FocusTools>({ active: null, pinned: null, point: () => {}, pin: () => {} });
+export const FocusContext = createContext<FocusTools>({ active: null, pinned: null, point: () => {}, pin: () => {}, hint: () => {} });
 
 const CONTROLS = 'button, input, a, select, textarea, [role="slider"]';
 
 export function useLinks() {
   const { active, pinned, point, pin } = useContext(FocusContext);
   const mark = (keys: string[]) => (active === null ? '' : keys.includes(active) ? 'lit' : 'dim');
-  /** Spread onto an element to link it. `tip` is one short, useful line. */
-  const link = (keys: string[], tip?: string) => ({
+  /** Spread onto an element to link it. `tip` holds the exact numbers. */
+  const link = (keys: string[], tip?: ReactNode) => ({
     'data-link': keys[0],
     onPointerEnter: (e: PointerEvent<HTMLElement>) => {
       if (e.pointerType === 'mouse' && !e.buttons) point(keys[0], tip, e.currentTarget.getBoundingClientRect());

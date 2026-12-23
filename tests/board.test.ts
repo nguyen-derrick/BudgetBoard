@@ -15,9 +15,9 @@ const id = () => `n${++n}`;
 
 describe('edits on the board', () => {
   it('income changes both paycheques and nothing else', () => {
-    const s = setIncome(sample, 450000, period, today, id);
-    expect(safe(s)).toMatchObject({ incomeCents: 450000, billsCents: 186300, spentCents: 94700, safeCents: 94000 });
-    expect(s.recurring.filter((r) => r.type === 'income').map((r) => r.amountCents)).toEqual([225000, 225000]);
+    const s = setIncome(sample, 550000, period, today, id);
+    expect(safe(s)).toMatchObject({ incomeCents: 550000, billsCents: 186300, spentCents: 94700, safeCents: 94000 });
+    expect(s.recurring.filter((r) => r.type === 'income').map((r) => r.amountCents)).toEqual([275000, 275000]);
     expect(s.transactions).toHaveLength(sample.transactions.length);
   });
   it('income leaves one-off income alone, and starts regular pay on an empty board', () => {
@@ -34,17 +34,17 @@ describe('edits on the board', () => {
     expect(safe(setRecurringAmount(sample, 'rec_net', 7500, period)).safeCents).toBe(63000);
   });
   it('savings are shared like before, and stop when goals are full', () => {
-    const more = setSavings(sample, 80000);
-    expect(more.goals.map((g) => g.monthlyCents)).toEqual([53334, 26666]);
+    const more = setSavings(sample, 180000);
+    expect(more.goals.map((g) => g.monthlyCents)).toEqual([61715, 92571, 25714]);
     expect(safe(more).safeCents).toBe(59000);
     const all = setSavings(sample, 99999900);
-    expect(all.goals.map((g) => g.monthlyCents)).toEqual([350000, 75000]);
+    expect(all.goals.map((g) => g.monthlyCents)).toEqual([310000, 2692000, 100000]);
     const none = setSavings(sample, 0);
     expect(safe(none).savingsCents).toBe(0);
-    expect(setSavings(none, 10000).goals.map((g) => g.monthlyCents)).toEqual([5000, 5000]);
+    expect(setSavings(none, 10000).goals.map((g) => g.monthlyCents)).toEqual([3334, 3333, 3333]);
   });
   it('a goal that fills up passes the rest on', () => {
-    expect(setSavings(sample, 300000).goals.map((g) => g.monthlyCents)).toEqual([225000, 75000]);
+    expect(setSavings(sample, 1000000).goals.map((g) => g.monthlyCents)).toEqual([310000, 590000, 100000]);
   });
   it('splits to the cent', () => {
     expect(splitLike(100, [1, 1, 1])).toEqual([34, 33, 33]);
@@ -111,7 +111,7 @@ describe('month view', () => {
     const total = (f: (d: (typeof days)[0]) => number) => days.reduce((s, d) => s + f(d), 0);
     expect(days[0].date).toBe('2026-12-02');
     expect(days[days.length - 1].date).toBe('2027-01-01');
-    expect(total((d) => d.incomeCents)).toBe(420000);
+    expect(total((d) => d.incomeCents)).toBe(520000);
     expect(total((d) => d.spentCents)).toBe(94700);
     expect(total((d) => d.bills.reduce((s, b) => s + b.amountCents, 0))).toBe(186300);
     expect(days.find((d) => d.date === '2026-12-25')?.bills[0]).toMatchObject({ paid: false, item: { name: 'Internet' } });
@@ -125,6 +125,14 @@ describe('layout', () => {
   });
   it('falls back when it is missing or broken', () => {
     for (const raw of [null, '', '{oops', 'null', '5', '[]', '{"cards":"x"}', '{"cards":[null,3,{"id":"nope"},{"id":"toString"}]}']) expect(readBoard(raw), String(raw)).toEqual(freshBoard());
+  });
+  it('moves the first default to the new one once, and leaves an arranged board alone', () => {
+    const first = [['safe', 1], ['month', 0], ['spending', 1], ['goals', 0], ['bills', 0], ['recent', 1]].map(([id, wide]) => ({ id, wide: Boolean(wide) }));
+    const saved = { name: 'Maya', accent: 'berry', cards: first, note: 'Hi', touched: true };
+    expect(readBoard(JSON.stringify(saved))).toMatchObject({ name: 'Maya', accent: 'berry', note: 'Hi', touched: true, cards: LAYOUTS.Planner.cards });
+    expect(readBoard(JSON.stringify({ ...saved, version: 2 })).cards).toEqual(first);
+    const moved = [first[0], first[2], first[1]];
+    expect(readBoard(JSON.stringify({ ...saved, cards: moved })).cards).toEqual(moved);
   });
   it('drops unknown and repeated cards, and always keeps the answer', () => {
     const b = readBoard(JSON.stringify({ name: 7, accent: 'neon', cards: [{ id: 'bills' }, { id: 'old_card', wide: true }, { id: 'bills', wide: true }] }));
