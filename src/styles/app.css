@@ -369,6 +369,8 @@ fieldset.field legend { padding: 0; margin-bottom: 6px; }
   .flow-chart { height: 220px; min-height: 220px; }
   .saved-chart { height: 130px; min-height: 130px; }
   .roomy { display: none; }
+  .goal-sums { gap: 0 3px; margin-left: 0; }
+  .goal-sums .ed { padding: 0 2px; }
   .donut { width: 212px; height: 184px; margin: 0 auto 4px; }
   .donut-mid b { font-size: 24px; }
   .donut-mid > span:not(.change) { max-width: 90px; line-height: 1.2; }
