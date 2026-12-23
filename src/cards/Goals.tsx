@@ -4,7 +4,7 @@ import { Card } from '../components/Card';
 import { Editable } from '../components/Editable';
 import { LookEditor } from '../components/LookEditor';
 import { SavedChart, SavedWords } from '../components/Money';
-import { TipCard } from '../components/TipCard';
+import { GoalTip } from '../components/tips';
 import { newId, useApp } from '../lib/app-context';
 import { goalFinish, goalThisMonth, savedOverTime } from '../lib/budget';
 import { longMonth, monthFor } from '../lib/dates';
@@ -63,22 +63,10 @@ function GoalRow({ goal: g, open, onOpen }: { goal: Goal; open: boolean; onOpen:
   const percent = percentOf(g.savedCents, g.targetCents);
   const finish = goalFinish(g, monthFor(today, state.settings.monthStartDay));
   const key = `goal:${g.id}`;
-  const left = Math.max(0, g.targetCents - g.savedCents);
-  const when = !finish ? 'Add a monthly amount' : finish.done ? 'Goal reached' : `Ready by ${longMonth(finish.month)}`;
+  const when = !finish ? 'Add a monthly amount' : finish.done ? 'Goal reached' : `By ${longMonth(finish.month)}`;
   const save = (change: Parameters<typeof updateGoal>[2], message: string) => edit((s) => updateGoal(s, g.id, change), message);
-  const tip = (
-    <TipCard
-      title={g.name}
-      rows={[
-        ['Saved', `${money(g.savedCents)}, ${percent}%`],
-        ['Still to go', money(left)],
-        ['This month', goalThisMonth(g) ? `▲ ${money(goalThisMonth(g))}` : money(0)],
-        finish && !finish.done && ['Ready by', longMonth(finish.month)],
-      ]}
-    />
-  );
   return (
-    <li className={`goal ${mark([key, 'savings'])}`} {...link([key, 'savings'], tip)} style={{ '--c': look.colour } as CSSProperties}>
+    <li className={`goal ${mark([key, 'savings'])}`} {...link([key, 'savings'], <GoalTip goal={g} />)} style={{ '--c': look.colour } as CSSProperties}>
       <span className="dial">
         <svg viewBox="0 0 60 60" aria-hidden="true">
           <circle cx="30" cy="30" r="25" />
@@ -88,7 +76,6 @@ function GoalRow({ goal: g, open, onOpen }: { goal: Goal; open: boolean; onOpen:
       </span>
       <span className="goal-name">
         <Editable kind="text" label="Goal name" value={g.name} onSave={(name) => save({ name }, `Renamed to ${name}`)}>{g.name}</Editable>
-        <span>{when}</span>
       </span>
       <button type="button" className="goal-pct" data-pin aria-pressed={active === key} aria-label={`${g.name}, ${percent}% saved`}>{percent}%</button>
       <span className="goal-sums">
@@ -96,8 +83,7 @@ function GoalRow({ goal: g, open, onOpen }: { goal: Goal; open: boolean; onOpen:
         <span>of</span>
         <Editable label={`${g.name}, goal`} value={g.targetCents} onSave={(targetCents) => targetCents && save({ targetCents }, `${g.name} goal is now ${money(targetCents)}`)}>{money(g.targetCents)}</Editable>
         <span className="gap" />
-        <Editable label={`${g.name}, each month`} value={g.monthlyCents} onSave={(monthlyCents) => save({ monthlyCents }, `${money(monthlyCents)} a month for ${g.name}`)}>{money(g.monthlyCents)}</Editable>
-        <span>a month</span>
+        <span className="goal-when">{when}</span>
       </span>
       {open && (
         <LookEditor
@@ -107,7 +93,12 @@ function GoalRow({ goal: g, open, onOpen }: { goal: Goal; open: boolean; onOpen:
           onChange={save}
           onDelete={() => edit((s) => ({ ...s, goals: s.goals.filter((x) => x.id !== g.id) }), `${g.name} deleted`)}
           onDone={onOpen}
-        />
+        >
+          <p className="goal-monthly">
+            Each month
+            <Editable label={`${g.name}, each month`} value={g.monthlyCents} onSave={(monthlyCents) => save({ monthlyCents }, `${money(monthlyCents)} a month for ${g.name}`)}>{money(g.monthlyCents)}</Editable>
+          </p>
+        </LookEditor>
       )}
     </li>
   );

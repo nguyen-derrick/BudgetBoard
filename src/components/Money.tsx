@@ -15,7 +15,7 @@ export function FlowWords({ months }: { months: FlowMonth[] }) {
   if (average.savedCents < 0) return <>About {money(Math.round(-average.savedCents / 100) * 100)} short each month</>;
   return (
     <>
-      <b className="gain">▲ {average.rate}% of income saved</b>, about {money(Math.round(average.savedCents / 100) * 100)} a month
+      <b className="gain">▲ {average.rate}% of income saved</b><span className="roomy">, about {money(Math.round(average.savedCents / 100) * 100)} a month</span>
     </>
   );
 }

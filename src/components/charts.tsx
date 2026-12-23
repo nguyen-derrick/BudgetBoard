@@ -205,21 +205,30 @@ export function FlowBars({ months }: { months: FlowMonth[] }) {
 
   const { area, plugins } = usePlot((ctx, chart) => {
     const top = chart.scales.y;
+    const tight = chart.chartArea.width / months.length < 54;
+    const say = (text: string, x: number, y: number) => {
+      // A thin edge keeps gridlines from running through the words.
+      ctx.strokeStyle = ink.panel;
+      ctx.lineWidth = 5;
+      ctx.lineJoin = 'round';
+      ctx.strokeText(text, x, y);
+      ctx.fillText(text, x, y);
+    };
     months.forEach((m, i) => {
       const x = chart.scales.x.getPixelForValue(i);
       const y = top.getPixelForValue(Math.max(m.incomeCents, m.billsCents + m.everydayCents) / 100);
       if (m.current) {
         ctx.font = `600 ${FONT}`;
         ctx.fillStyle = ink.text;
-        ctx.fillText('So Far', x, y - 11);
+        say('So Far', x, y - 11);
         return;
       }
       ctx.font = `700 ${FONT}`;
       ctx.fillStyle = m.savedCents < 0 ? ink.bad : ink.savedText;
-      ctx.fillText(whole(m.savedCents), x, y - 27);
+      say(tight && Math.abs(m.savedCents) >= 100000 ? `${m.savedCents < 0 ? '−' : ''}$${(Math.abs(m.savedCents) / 100000).toFixed(1)}K` : whole(m.savedCents), x, y - 27);
       ctx.font = `500 ${FONT}`;
       ctx.fillStyle = ink.text;
-      if (m.incomeCents) ctx.fillText(`${m.rate}%`, x, y - 11);
+      if (m.incomeCents) say(`${m.rate}%`, x, y - 11);
     });
   });
 

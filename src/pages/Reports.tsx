@@ -48,7 +48,7 @@ export function Reports() {
       <div className="page-head">
         <div>
           <h1>Reports</h1>
-          <p>Cash flow by month, what changed, and a PDF of this month to print or share.</p>
+          <p>What was saved, what changed, and a PDF of this month to print or share.</p>
         </div>
         <div className="s-actions">
           <button type="button" className="s-btn s-btn-main" onClick={getPDF} disabled={busy}>

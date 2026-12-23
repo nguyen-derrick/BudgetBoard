@@ -34,7 +34,7 @@ const place = (...ids: string[]): Placed[] =>
 
 /** A "+" means wide. */
 export const LAYOUTS: Record<string, { about: string; cards: Placed[] }> = {
-  Planner: { about: 'Everything at a glance', cards: place('safe+', 'flow+', 'month', 'spending+', 'bills', 'goals+') },
+  Planner: { about: 'Savings and spending together', cards: place('safe+', 'flow+', 'month', 'spending+', 'goals') },
   Simple: { about: 'Just the essentials', cards: place('safe+', 'recent', 'spending+') },
   Saver: { about: 'Goals come first', cards: place('safe+', 'goals+', 'note', 'flow+', 'bills', 'spending+') },
 };

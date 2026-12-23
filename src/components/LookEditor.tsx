@@ -1,16 +1,17 @@
 import { Trash2 } from 'lucide-react';
-import { useEffect, useRef, type CSSProperties } from 'react';
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { useApp } from '../lib/app-context';
 import { COLOURS, ICONS, type Look } from '../lib/look';
 
 /** Name, colour and icon in one small panel, for a category or a goal. */
-export function LookEditor({ id, name, look, onChange, onDelete, onDone }: {
+export function LookEditor({ id, name, look, onChange, onDelete, onDone, children }: {
   id: string;
   name: string;
   look: Look;
   onChange: (change: { name?: string; colour?: string; icon?: string }, message: string) => void;
   onDelete?: () => void;
   onDone: () => void;
+  children?: ReactNode;
 }) {
   const { dark } = useApp();
   const input = useRef<HTMLInputElement>(null);
@@ -39,6 +40,7 @@ export function LookEditor({ id, name, look, onChange, onDelete, onDone }: {
         Name
         <input ref={input} className="input" defaultValue={name} maxLength={30} onBlur={rename} onKeyDown={(e) => { if (e.key === 'Enter') { rename(); onDone(); } if (e.key === 'Escape') onDone(); }} />
       </label>
+      {children}
       <fieldset className="field">
         <legend>Colour</legend>
         <div className="swatches">

@@ -68,6 +68,9 @@ export function Safe() {
                 <><b>About {money(perDayCents)} a day</b> {daysLeft === 1 ? 'today' : `for the next ${daysLeft} days`}</>
               )}
             </p>
+            {!over && safe.savingsCents > 0 && safe.incomeCents > 0 && (
+              <p className="safe-kept"><b className="gain">▲ {money(safe.savingsCents)} saved</b> this month, {percentOf(safe.savingsCents, safe.incomeCents)}% of income</p>
+            )}
             <div className="fit">
               <div>
                 <label htmlFor="price">Can It Fit?</label>

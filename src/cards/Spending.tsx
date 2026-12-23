@@ -1,17 +1,17 @@
 import { Plus } from 'lucide-react';
-import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useRef, useState, type CSSProperties } from 'react';
 import { Card } from '../components/Card';
 import { Change } from '../components/bits';
 import { SpendingDonut, type Slice } from '../components/charts';
 import { Editable } from '../components/Editable';
 import { LookEditor } from '../components/LookEditor';
-import { TipCard } from '../components/TipCard';
+import { CategoryTip } from '../components/tips';
 import { newId, useApp } from '../lib/app-context';
 import { budgetRows, safeToSpend, whereMoneyWent } from '../lib/budget';
 import { removeCategory, updateCategory } from '../lib/edits';
 import { useLinks } from '../lib/focus';
 import { COLOURS } from '../lib/look';
-import { arrow, formatMoney, percentOf } from '../lib/money';
+import { formatMoney, percentOf } from '../lib/money';
 import { useSlide } from '../lib/slide';
 
 type Row = { id: string; limit: number; spent: number; percent: number; status: 'over' | 'close' | 'ok' | 'none'; change: number | null | undefined };
@@ -22,7 +22,7 @@ export function Spending() {
   const whole = (cents: number) => formatMoney(cents, state.settings.currency, false);
   const [open, setOpen] = useState<string | null>(null);
   const canvas = useRef<HTMLDivElement>(null);
-  const { period, daysLeft } = safeToSpend(state, today);
+  const { period } = safeToSpend(state, today);
   const went = whereMoneyWent(state, today);
   const budgets = budgetRows(state, period);
 
@@ -39,23 +39,6 @@ export function Spending() {
   const slices: Slice[] = went.rows.map((r) => ({ id: r.categoryId, name: category(r.categoryId), cents: r.spentCents, colour: look(r.categoryId).colour }));
   const at = slices.findIndex((s) => `cat:${s.id}` === active);
   const shown = at < 0 ? null : went.rows[at];
-  const tipFor = (r: Row) => {
-    const left = r.limit - r.spent;
-    const w = went.rows.find((x) => x.categoryId === r.id);
-    return (
-      <TipCard
-        title={category(r.id)}
-        rows={[
-          ['Spent', money(r.spent)],
-          w && ['Share of spending', `${w.share}%`],
-          r.limit > 0 && ['Limit', `${money(r.limit)}, ${r.percent}% used`],
-          r.limit > 0 && (left < 0 ? ['Over by', money(-left)] : ['Left', `${money(left)}, about ${money(Math.floor(left / daysLeft / 100) * 100)} a day`]),
-          w && w.lastCents > 0 && ['Same days last month', `${money(w.lastCents)}, ${arrow(w.change)}`],
-        ]}
-      />
-    );
-  };
-
   const add = () => {
     const id = newId('cat');
     const used = new Set(rows.map((r) => look(r.id).colourName));
@@ -79,14 +62,10 @@ export function Spending() {
               slices={slices}
               active={at < 0 ? null : at}
               onActive={(i) => {
-                const r = i === null ? undefined : rows.find((x) => x.id === slices[i].id);
-                if (i === null || !r) point(null);
-                else if (`cat:${slices[i].id}` !== active) point(`cat:${slices[i].id}`, tipFor(r), canvas.current?.getBoundingClientRect());
+                if (i === null) point(null);
+                else if (`cat:${slices[i].id}` !== active) point(`cat:${slices[i].id}`, <CategoryTip id={slices[i].id} />, canvas.current?.getBoundingClientRect());
               }}
-              onPick={(i) => {
-                const r = rows.find((x) => x.id === slices[i].id);
-                pin(`cat:${slices[i].id}`, r && tipFor(r), canvas.current?.getBoundingClientRect());
-              }}
+              onPick={(i) => pin(`cat:${slices[i].id}`, <CategoryTip id={slices[i].id} />, canvas.current?.getBoundingClientRect())}
             />
           ) : (
             <span className="donut-empty" />
@@ -100,7 +79,7 @@ export function Spending() {
         <div className="spend-list">
           <ul>
             {rows.map((r) => (
-              <BudgetRow key={r.id} row={r} tip={tipFor(r)} open={open === r.id} onOpen={() => setOpen(open === r.id ? null : r.id)} />
+              <BudgetRow key={r.id} row={r} open={open === r.id} onOpen={() => setOpen(open === r.id ? null : r.id)} />
             ))}
           </ul>
         </div>
@@ -109,7 +88,7 @@ export function Spending() {
   );
 }
 
-function BudgetRow({ row, tip, open, onOpen }: { row: Row; tip: ReactNode; open: boolean; onOpen: () => void }) {
+function BudgetRow({ row, open, onOpen }: { row: Row; open: boolean; onOpen: () => void }) {
   const { state, category, look, money, edit, preview } = useApp();
   const { mark, link, active } = useLinks();
   const track = useRef<HTMLSpanElement>(null);
@@ -137,7 +116,7 @@ function BudgetRow({ row, tip, open, onOpen }: { row: Row; tip: ReactNode; open:
   const inside = Math.min(row.spent, row.limit);
 
   return (
-    <li className={`cat ${mark([key, 'spent'])} ${slide.dragging ? 'sliding' : ''}`} {...link([key, 'spent'], tip)} style={{ '--c': colour } as CSSProperties}>
+    <li className={`cat ${mark([key, 'spent'])} ${slide.dragging ? 'sliding' : ''}`} {...link([key, 'spent'], <CategoryTip id={row.id} />)} style={{ '--c': colour } as CSSProperties}>
       <button type="button" className="tile" aria-label={`Change the name, colour or icon of ${name}`} aria-expanded={open} onClick={onOpen}>
         <Icon aria-hidden="true" />
       </button>

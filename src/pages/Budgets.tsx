@@ -2,6 +2,7 @@ import { Check, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState, type CSSProperties, type FormEvent } from 'react';
 import { BudgetTag, CategoryTile, Empty, Panel } from '../components/bits';
 import { TipCard } from '../components/TipCard';
+import { CategoryTip, GoalTip } from '../components/tips';
 import { newId, useApp } from '../lib/app-context';
 import { budgetRows, goalThisMonth, matchRecurring, plannedByBudgets, safeToSpend, spentByCategory, type RecurringRow } from '../lib/budget';
 import { friendlyDate, monthFor, periodLabel, shortDate } from '../lib/dates';
@@ -14,6 +15,7 @@ import type { AppState } from '../types';
 export function Budgets() {
   const { state, today, money, open, edit, look, dark } = useApp();
   const period = monthFor(today, state.settings.monthStartDay);
+  const { link, active } = useLinks();
   const safe = safeToSpend(state, today);
   const { rows } = matchRecurring(state, period);
   const bills = rows.filter((r) => r.item.type === 'expense');
@@ -70,10 +72,10 @@ export function Budgets() {
               .map((c) => {
                 const row = budgets.find((b) => b.categoryId === c.id);
                 return (
-                  <li key={c.id} className="budget-edit">
+                  <li key={c.id} className="budget-edit" {...link([`cat:${c.id}`], <CategoryTip id={c.id} />)}>
                     <CategoryTile id={c.id} />
                     <span className="min-w-0">
-                      <span className="block truncate font-semibold">{c.name}</span>
+                      <button type="button" data-pin aria-pressed={active === `cat:${c.id}`} className="pin-name">{c.name}</button>
                       <span className="num flex flex-wrap items-center gap-x-2 text-[14px] text-dim">
                         {money(spent.get(c.id) ?? 0)} spent
                         {row ? <>, {row.percent}% {row.status !== 'ok' && <BudgetTag row={row} />}</> : null}
@@ -136,10 +138,10 @@ export function Budgets() {
                   const percent = percentOf(g.savedCents, g.targetCents);
                   const { colour, icon: Icon } = goalLook(g, dark);
                   return (
-                    <li key={g.id} className="goal-edit" style={{ '--c': colour } as CSSProperties}>
+                    <li key={g.id} className="goal-edit" {...link([`goal:${g.id}`], <GoalTip goal={g} />)} style={{ '--c': colour } as CSSProperties}>
                       <span className="tile" aria-hidden="true"><Icon /></span>
                       <span className="min-w-0">
-                        <span className="block truncate font-semibold">{g.name}</span>
+                        <button type="button" data-pin aria-pressed={active === `goal:${g.id}`} className="pin-name">{g.name}</button>
                         <span className="num block text-[14px] text-dim">
                           {money(g.savedCents)} of {money(g.targetCents)}, {money(goalThisMonth(g))} a month
                         </span>
