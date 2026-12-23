@@ -63,7 +63,7 @@ function GoalRow({ goal: g, open, onOpen }: { goal: Goal; open: boolean; onOpen:
   const percent = percentOf(g.savedCents, g.targetCents);
   const finish = goalFinish(g, monthFor(today, state.settings.monthStartDay));
   const key = `goal:${g.id}`;
-  const when = !finish ? 'Add a monthly amount' : finish.done ? 'Goal reached' : `By ${longMonth(finish.month)}`;
+  const when = !finish ? 'No date yet' : finish.done ? 'Goal reached' : `By ${longMonth(finish.month).replace(/^(\w{3})\w*/, '$1')}`;
   const save = (change: Parameters<typeof updateGoal>[2], message: string) => edit((s) => updateGoal(s, g.id, change), message);
   return (
     <li className={`goal ${mark([key, 'savings'])}`} {...link([key, 'savings'], <GoalTip goal={g} />)} style={{ '--c': look.colour } as CSSProperties}>

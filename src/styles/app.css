@@ -195,7 +195,7 @@ main { min-height: 60vh; }
 .step-share.after { left: var(--to); } .step-share.ahead { right: calc(100% - var(--from)); }
 .step.saved .step-share.after { left: calc(var(--to) + 8px); }
 
-.safe-kept { display: none; margin: -8px 0 12px; font-size: 16px; line-height: 1.4; color: var(--s-dim); }
+.safe-kept { display: none; text-wrap: balance; margin: -8px 0 12px; font-size: 16px; line-height: 1.4; color: var(--s-dim); }
 
 /* Spending and budgets */
 .spend-body { flex: 1; display: grid; gap: 8px 20px; }
@@ -281,6 +281,9 @@ fieldset.field legend { padding: 0; margin-bottom: 6px; }
 .goal-monthly .ed, .goal-monthly .ed-in { margin: 0; font-size: 16px; }
 .goal-sums { grid-column: 2 / -1; margin: -15px 0 0 -3px; display: flex; white-space: nowrap; align-items: center; gap: 0 6px; font-size: 14px; color: var(--s-dim); }
 .goal-sums .ed { color: var(--s-ink); margin: 0 -2px; padding: 0 4px; }
+.goal-sums .ed svg { display: none; }
+.goal-sums > * { flex: none; }
+.goal-sums > .gap { flex: 1; }
 .goal-sums .gap { flex: 1; }
 .quiet { display: flex; align-items: center; gap: 12px; margin: 6px 0 10px; color: var(--s-dim); }
 .quiet svg { flex: none; color: var(--b-saved); }

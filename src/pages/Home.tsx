@@ -29,7 +29,7 @@ export function Home() {
       <BoardGrid />
       <AboutTool
         steps={[
-          ['Track It', 'Add spending, or import a bank file.'],
+          ['Track It', 'Add spending, or import a\u00a0bank\u00a0file.'],
           ['Plan It', 'Drag limits and savings to\u00a0fit.'],
           ['Spend It', 'What is left is safe to\u00a0spend.'],
           ['Report It', 'Download a PDF or\u00a0CSV.'],

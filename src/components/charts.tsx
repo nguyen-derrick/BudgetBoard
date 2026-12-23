@@ -385,10 +385,12 @@ export function PaceLines({ days, now, last }: { days: string[]; now: number[]; 
       ctx.fill();
       ctx.font = `700 ${FONT}`;
       ctx.textAlign = align;
-      ctx.fillText(text, el.x + (align === 'right' ? 4 : 0), el.y + dy);
+      ctx.fillText(text, el.x + (align === 'right' ? 4 : -4), el.y + dy);
     };
     end(1, lastEnd, `Last Month ${whole(last[lastEnd] ?? 0)}`, ink.text, 'right', -17);
-    end(0, now.length - 1, `So Far ${whole(now[now.length - 1])}`, ink.savedText, now.length > days.length * 0.3 ? 'center' : 'left', 24);
+    // Set to the right of the line's end, where nothing is drawn yet, unless the month is nearly over.
+    const room = chart.chartArea.right - (chart.getDatasetMeta(0).data[now.length - 1]?.x ?? 0);
+    end(0, now.length - 1, `So Far ${whole(now[now.length - 1])}`, ink.savedText, room > 78 ? 'left' : 'right', 24);
     if (active !== null)
       [0, 1].forEach((set) => {
         const el = chart.getDatasetMeta(set).data[active];
