@@ -24,8 +24,8 @@ const animation = still ? (false as const) : { duration: 600 };
 function useInk() {
   const { dark } = useApp();
   return dark
-    ? { text: '#b8afa1', grid: '#342e27', panel: '#1c1916', tip: '#f0ebe3', tipText: '#141210', in: '#3d9d78', out: '#e0982f', last: '#8d8376' }
-    : { text: '#5f584c', grid: '#ece6dd', panel: '#ffffff', tip: '#1f1b16', tipText: '#faf9f7', in: '#2f8f6b', out: '#d98a04', last: '#a79c8c' };
+    ? { text: '#b8afa1', grid: '#342e27', panel: '#2b241d', tip: '#f0ebe3', tipText: '#141210', in: '#7dba5a', out: '#dc9a33', last: '#8d8376' }
+    : { text: '#5f584c', grid: '#ece6dd', panel: '#ffffff', tip: '#1f1b16', tipText: '#faf9f7', in: '#4c8c2b', out: '#d98a04', last: '#a79c8c' };
 }
 
 type Ink = ReturnType<typeof useInk>;
@@ -57,7 +57,7 @@ const scales = (ink: Ink) => ({
 
 export type Slice = { id: string; name: string; cents: number; colour: string };
 
-export function SpendingDonut({ slices, active, onActive }: { slices: Slice[]; active: number | null; onActive: (i: number | null) => void }) {
+export function SpendingDonut({ slices, active, onActive, onPick }: { slices: Slice[]; active: number | null; onActive: (i: number | null) => void; onPick: (i: number) => void }) {
   const ink = useInk();
   return (
     <Doughnut
@@ -79,7 +79,11 @@ export function SpendingDonut({ slices, active, onActive }: { slices: Slice[]; a
         cutout: '70%',
         animation,
         maintainAspectRatio: false,
-        onHover: (_, hit) => onActive(hit.length ? hit[0].index : null),
+        onHover: (e, hit) => {
+          // On touch, tapping pins instead.
+          if ((e.native as PointerEvent | null)?.type === 'mousemove') onActive(hit.length ? hit[0].index : null);
+        },
+        onClick: (_, hit) => hit.length && onPick(hit[0].index),
         plugins: { legend: { display: false }, tooltip: { enabled: false } },
       }}
     />

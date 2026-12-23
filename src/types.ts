@@ -18,6 +18,8 @@ export type Category = {
   name: string;
   emoji?: string; // kept so older saved data still loads; no longer displayed
   monthlyBudgetCents?: number;
+  colour?: string; // a name from lib/look.ts; without one the default is used
+  icon?: string;
 };
 
 export type Account = { id: string; name: string; type: 'chequing' | 'credit' | 'savings' };

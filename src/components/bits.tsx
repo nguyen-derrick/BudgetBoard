@@ -1,14 +1,13 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { useApp } from '../lib/app-context';
 import { friendlyDate } from '../lib/dates';
-import { colourOf, lookOf } from '../lib/look';
+import type { BudgetRow } from '../lib/budget';
 import type { Transaction } from '../types';
 
 export function CategoryTile({ id }: { id: string }) {
-  const { dark } = useApp();
-  const { icon: Icon } = lookOf(id);
+  const { icon: Icon, colour } = useApp().look(id);
   return (
-    <span className="tile" style={{ '--c': colourOf(id, dark) } as CSSProperties} aria-hidden="true">
+    <span className="tile" style={{ '--c': colour } as CSSProperties} aria-hidden="true">
       <Icon />
     </span>
   );
@@ -30,6 +29,12 @@ export function Change({ value, what }: { value: number | null; what: string }) 
       </span>
     </span>
   );
+}
+
+export function BudgetTag({ row }: { row: BudgetRow }) {
+  const { money } = useApp();
+  if (row.status === 'over') return <span className="s-pill s-pill-bad">Over by {money(-row.leftCents)}</span>;
+  return <span className="s-pill s-pill-warn">Close, {money(row.leftCents)} left</span>;
 }
 
 export function TxRow({ t, onEdit }: { t: Transaction; onEdit?: () => void }) {

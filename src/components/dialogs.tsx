@@ -77,10 +77,10 @@ function TypeSelect({ value, onChange, income }: { value: TxType; onChange: (v: 
 
 const firstAccount = (accounts: { id: string }[], want: string) => accounts.find((a) => a.id === want)?.id ?? accounts[0]?.id ?? '';
 
-export function TransactionDialog({ id, onClose }: Props) {
-  const { state, today, edit, say } = useApp();
+export function TransactionDialog({ id, date: on, onClose }: Props & { date?: string }) {
+  const { state, today, edit } = useApp();
   const was = state.transactions.find((t) => t.id === id);
-  const [date, setDate] = useState(was?.date ?? today);
+  const [date, setDate] = useState(was?.date ?? on ?? today);
   const [merchant, setMerchant] = useState(was?.merchant ?? '');
   const [amount, setAmount] = useState(asText(was?.amountCents));
   const [type, setType] = useState<TxType>(was?.type ?? 'expense');
@@ -113,15 +113,13 @@ export function TransactionDialog({ id, onClose }: Props) {
     edit((s) => ({
       ...s,
       transactions: was ? s.transactions.map((t) => (t.id === was.id ? next : t)) : [next, ...s.transactions],
-    }));
-    say(was ? 'Transaction updated' : 'Transaction added');
+    }), was ? 'Transaction updated' : 'Transaction added');
     onClose();
   };
 
   const remove = () => {
     if (!was) return;
-    edit((s) => ({ ...s, transactions: s.transactions.filter((t) => t.id !== was.id) }));
-    say('Transaction deleted', () => edit((s) => ({ ...s, transactions: [was, ...s.transactions] })));
+    edit((s) => ({ ...s, transactions: s.transactions.filter((t) => t.id !== was.id) }), 'Transaction deleted');
     onClose();
   };
 
@@ -160,7 +158,7 @@ export function TransactionDialog({ id, onClose }: Props) {
 }
 
 export function RecurringDialog({ id, onClose }: Props) {
-  const { state, today, edit, say } = useApp();
+  const { state, today, edit } = useApp();
   const was = state.recurring.find((r) => r.id === id);
   const [name, setName] = useState(was?.name ?? '');
   const [amount, setAmount] = useState(asText(was?.amountCents));
@@ -184,15 +182,13 @@ export function RecurringDialog({ id, onClose }: Props) {
       accountId,
       dueDay: Number(dueDay),
     };
-    edit((s) => ({ ...s, recurring: was ? s.recurring.map((r) => (r.id === was.id ? next : r)) : [...s.recurring, next] }));
-    say(was ? `${next.name} updated` : `${next.name} added`);
+    edit((s) => ({ ...s, recurring: was ? s.recurring.map((r) => (r.id === was.id ? next : r)) : [...s.recurring, next] }), was ? `${next.name} updated` : `${next.name} added`);
     onClose();
   };
 
   const remove = () => {
     if (!was) return;
-    edit((s) => ({ ...s, recurring: s.recurring.filter((r) => r.id !== was.id) }));
-    say(`${was.name} deleted`, () => edit((s) => ({ ...s, recurring: [...s.recurring, was] })));
+    edit((s) => ({ ...s, recurring: s.recurring.filter((r) => r.id !== was.id) }), `${was.name} deleted`);
     onClose();
   };
 
@@ -234,7 +230,7 @@ export function RecurringDialog({ id, onClose }: Props) {
 }
 
 export function GoalDialog({ id, onClose }: Props) {
-  const { state, edit, say } = useApp();
+  const { state, edit } = useApp();
   const was = state.goals.find((g) => g.id === id);
   const [name, setName] = useState(was?.name ?? '');
   const [target, setTarget] = useState(asText(was?.targetCents));
@@ -254,15 +250,13 @@ export function GoalDialog({ id, onClose }: Props) {
       savedCents: cents(saved),
       monthlyCents: cents(monthly),
     };
-    edit((s) => ({ ...s, goals: was ? s.goals.map((g) => (g.id === was.id ? next : g)) : [...s.goals, next] }));
-    say(was ? `${next.name} updated` : `${next.name} added`);
+    edit((s) => ({ ...s, goals: was ? s.goals.map((g) => (g.id === was.id ? next : g)) : [...s.goals, next] }), was ? `${next.name} updated` : `${next.name} added`);
     onClose();
   };
 
   const remove = () => {
     if (!was) return;
-    edit((s) => ({ ...s, goals: s.goals.filter((g) => g.id !== was.id) }));
-    say(`${was.name} deleted`, () => edit((s) => ({ ...s, goals: [...s.goals, was] })));
+    edit((s) => ({ ...s, goals: s.goals.filter((g) => g.id !== was.id) }), `${was.name} deleted`);
     onClose();
   };
 
@@ -292,7 +286,7 @@ export function GoalDialog({ id, onClose }: Props) {
 }
 
 export function ImportDialog({ onClose }: Props) {
-  const { state, today, edit, say } = useApp();
+  const { state, today, edit } = useApp();
   const [text, setText] = useState('');
   const [error, setError] = useState('');
   const file = useRef<HTMLInputElement>(null);
@@ -302,12 +296,7 @@ export function ImportDialog({ onClose }: Props) {
     const result = importCSV(text, state, () => newId('tx'));
     if (result.error) return setError(result.error);
     const added = result.transactions;
-    const ids = new Set(added.map((t) => t.id));
-    edit((s) => ({ ...s, transactions: [...added, ...s.transactions] }));
-    say(
-      `${added.length} added${result.skipped ? `, ${result.skipped} skipped` : ''}`,
-      () => edit((s) => ({ ...s, transactions: s.transactions.filter((t) => !ids.has(t.id)) })),
-    );
+    edit((s) => ({ ...s, transactions: [...added, ...s.transactions] }), `${added.length} added${result.skipped ? `, ${result.skipped} skipped` : ''}`);
     onClose();
   };
 
@@ -360,15 +349,13 @@ export function ImportDialog({ onClose }: Props) {
 }
 
 export function FreshDialog({ onClose }: Props) {
-  const { state, replace, say } = useApp();
+  const { state, replace } = useApp();
   return (
     <Modal title="Start With a Blank Budget?" onClose={onClose}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          const before = state;
-          replace(buildEmpty(state));
-          say('Ready for new numbers', () => replace(before));
+          replace(buildEmpty(state), 'Ready for new numbers');
           onClose();
         }}
       >

@@ -1,15 +1,15 @@
 import { Check, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState, type CSSProperties, type FormEvent } from 'react';
-import { CategoryTile, Empty } from '../components/bits';
+import { BudgetTag, CategoryTile, Empty } from '../components/bits';
 import { newId, useApp } from '../lib/app-context';
 import { budgetRows, goalThisMonth, matchRecurring, spentByCategory, type RecurringRow } from '../lib/budget';
 import { friendlyDate, monthFor, periodLabel, shortDate } from '../lib/dates';
+import { togglePaid } from '../lib/edits';
 import { parseMoneyToCents, percentOf } from '../lib/money';
 import type { AppState } from '../types';
-import { BudgetTag } from './Overview';
 
 export function Budgets() {
-  const { state, today, money, open, edit, say } = useApp();
+  const { state, today, money, open, edit } = useApp();
   const period = monthFor(today, state.settings.monthStartDay);
   const { rows } = matchRecurring(state, period);
   const bills = rows.filter((r) => r.item.type === 'expense');
@@ -19,22 +19,8 @@ export function Budgets() {
   const total = budgets.reduce((s, b) => s + b.budgetCents, 0);
   const sum = (list: RecurringRow[]) => list.reduce((s, r) => s + r.amountCents, 0);
 
-  const markPaid = (row: RecurringRow) => {
-    const { item } = row;
-    const id = newId('tx');
-    // Dated on the due day when that has passed, so past months stay correct.
-    const date = row.dueDate < today ? row.dueDate : today;
-    edit((s) => ({
-      ...s,
-      transactions: [
-        { id, date, merchant: item.name, amountCents: item.amountCents, type: item.type, categoryId: item.categoryId, accountId: item.accountId, recurringId: item.id },
-        ...s.transactions,
-      ],
-    }));
-    say(`${item.name} marked as ${item.type === 'income' ? 'received' : 'paid'}`, () =>
-      edit((s) => ({ ...s, transactions: s.transactions.filter((t) => t.id !== id) })),
-    );
-  };
+  const markPaid = ({ item }: RecurringRow) =>
+    edit((s) => togglePaid(s, item.id, period, today, () => newId('tx')), `${item.name} marked as ${item.type === 'income' ? 'received' : 'paid'}`);
 
   const regular = (row: RecurringRow) => (
     <li key={row.item.id} className="bill">
@@ -103,8 +89,7 @@ export function Budgets() {
                         className="icon-btn"
                         aria-label={`Remove ${c.name}`}
                         onClick={() => {
-                          edit((s) => ({ ...s, categories: s.categories.filter((x) => x.id !== c.id) }));
-                          say(`${c.name} removed`, () => edit((s) => ({ ...s, categories: [...s.categories, c] })));
+                          edit((s) => ({ ...s, categories: s.categories.filter((x) => x.id !== c.id) }), `${c.name} removed`);
                         }}
                       >
                         <Trash2 />
@@ -183,7 +168,7 @@ function inUse(s: AppState, id: string) {
 }
 
 function BudgetInput({ id, name, cents }: { id: string; name: string; cents: number }) {
-  const { edit, say } = useApp();
+  const { edit } = useApp();
   const text = cents ? (cents / 100).toFixed(cents % 100 ? 2 : 0) : '';
   const [draft, setDraft] = useState<string | null>(null);
   return (
@@ -200,8 +185,7 @@ function BudgetInput({ id, name, cents }: { id: string; name: string; cents: num
         const next = draft === null ? cents : Math.max(0, parseMoneyToCents(draft));
         setDraft(null);
         if (next === cents) return;
-        edit((s) => ({ ...s, categories: s.categories.map((c) => (c.id === id ? { ...c, monthlyBudgetCents: next } : c)) }));
-        say(`${name} budget saved`);
+        edit((s) => ({ ...s, categories: s.categories.map((c) => (c.id === id ? { ...c, monthlyBudgetCents: next } : c)) }), `${name} budget saved`);
       }}
     />
   );
@@ -215,8 +199,7 @@ function AddCategory() {
     const clean = name.trim();
     if (!clean) return;
     if (state.categories.some((c) => c.name.toLowerCase() === clean.toLowerCase())) return say(`${clean} is already there`);
-    edit((s) => ({ ...s, categories: [...s.categories, { id: newId('cat'), name: clean }] }));
-    say(`${clean} added`);
+    edit((s) => ({ ...s, categories: [...s.categories, { id: newId('cat'), name: clean }] }), `${clean} added`);
     setName('');
   };
   return (

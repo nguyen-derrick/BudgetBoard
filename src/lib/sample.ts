@@ -149,7 +149,7 @@ export function buildSample(today: string): AppState {
     recurring,
     goals: [
       { id: 'goal_safety', name: 'Emergency Fund', targetCents: 1000000, savedCents: 650000, monthlyCents: 50000 },
-      { id: 'goal_trip', name: 'Trip to Japan', targetCents: 300000, savedCents: 135000, monthlyCents: 25000 },
+      { id: 'goal_trip', name: 'Trip to Japan', targetCents: 300000, savedCents: 225000, monthlyCents: 25000 },
     ],
     transactions,
     settings: { currency: 'CAD', hideCents: false, smartCategorize: true, monthStartDay },

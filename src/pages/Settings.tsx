@@ -71,11 +71,7 @@ export function Settings() {
               <button
                 type="button"
                 className="s-btn"
-                onClick={() => {
-                  const before = state;
-                  replace(buildSample(today));
-                  say('Sample month loaded', () => replace(before));
-                }}
+                onClick={() => replace(buildSample(today), 'Sample month loaded')}
               >
                 Load Sample Month
               </button>
@@ -100,8 +96,7 @@ export function Settings() {
                         const name = e.target.value.trim();
                         if (!name) e.target.value = a.name;
                         else if (name !== a.name) {
-                          edit((s) => ({ ...s, accounts: s.accounts.map((x) => (x.id === a.id ? { ...x, name } : x)) }));
-                          say(`${name} saved`);
+                          edit((s) => ({ ...s, accounts: s.accounts.map((x) => (x.id === a.id ? { ...x, name } : x)) }), `${name} saved`);
                         }
                       }}
                     />
@@ -114,8 +109,7 @@ export function Settings() {
                         className="icon-btn"
                         aria-label={`Remove ${a.name}`}
                         onClick={() => {
-                          edit((s) => ({ ...s, accounts: s.accounts.filter((x) => x.id !== a.id) }));
-                          say(`${a.name} removed`, () => edit((s) => ({ ...s, accounts: [...s.accounts, a] })));
+                          edit((s) => ({ ...s, accounts: s.accounts.filter((x) => x.id !== a.id) }), `${a.name} removed`);
                         }}
                       >
                         <Trash2 />
@@ -148,8 +142,7 @@ export function Settings() {
                     className="icon-btn"
                     aria-label={`Remove the ${r.contains} rule`}
                     onClick={() => {
-                      edit((s) => ({ ...s, rules: s.rules.filter((x) => x.id !== r.id) }));
-                      say('Rule removed', () => edit((s) => ({ ...s, rules: [r, ...s.rules] })));
+                      edit((s) => ({ ...s, rules: s.rules.filter((x) => x.id !== r.id) }), 'Rule removed');
                     }}
                   >
                     <Trash2 />
@@ -166,15 +159,14 @@ export function Settings() {
 }
 
 function AddAccount() {
-  const { edit, say } = useApp();
+  const { edit } = useApp();
   const [name, setName] = useState('');
   const [type, setType] = useState<Account['type']>('chequing');
   const add = (e: FormEvent) => {
     e.preventDefault();
     const clean = name.trim();
     if (!clean) return;
-    edit((s) => ({ ...s, accounts: [...s.accounts, { id: newId('acc'), name: clean, type }] }));
-    say(`${clean} added`);
+    edit((s) => ({ ...s, accounts: [...s.accounts, { id: newId('acc'), name: clean, type }] }), `${clean} added`);
     setName('');
   };
   return (
@@ -189,15 +181,14 @@ function AddAccount() {
 }
 
 function AddRule() {
-  const { state, edit, say } = useApp();
+  const { state, edit } = useApp();
   const [contains, setContains] = useState('');
   const [categoryId, setCategoryId] = useState('cat_other');
   const add = (e: FormEvent) => {
     e.preventDefault();
     const clean = contains.trim();
     if (!clean) return;
-    edit((s) => ({ ...s, rules: [{ id: newId('rule'), contains: clean, categoryId }, ...s.rules] }));
-    say('Rule added');
+    edit((s) => ({ ...s, rules: [{ id: newId('rule'), contains: clean, categoryId }, ...s.rules] }), 'Rule added');
     setContains('');
   };
   return (

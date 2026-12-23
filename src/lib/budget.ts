@@ -1,5 +1,5 @@
 import type { AppState, Goal, Recurring, Transaction } from '../types';
-import { daysBetween, dueDateIn, inPeriod, monthFor, monthsBefore, sameDaysLastMonth, type Period } from './dates';
+import { addDays, daysBetween, dueDateIn, inPeriod, monthFor, monthsBefore, sameDaysLastMonth, type Period } from './dates';
 import { percentChange, percentOf } from './money';
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -9,6 +9,7 @@ export type RecurringRow = {
   dueDate: string;
   paid: boolean;
   paidDate?: string;
+  paymentIds: string[];
   /** The real amount once paid, the planned amount until then. */
   amountCents: number;
 };
@@ -47,6 +48,7 @@ export function matchRecurring(state: Pick<AppState, 'recurring' | 'transactions
         dueDate: dueDateIn(period, item.dueDay),
         paid: Boolean(payments),
         paidDate: payments?.[payments.length - 1].date,
+        paymentIds: payments?.map((t) => t.id) ?? [],
         amountCents: payments ? payments.reduce((s, t) => s + t.amountCents, 0) : item.amountCents,
       };
     })
@@ -204,4 +206,50 @@ export function runningBalance(txs: Transaction[], period: Period, days: number)
   }
   let total = 0;
   return byDay.map((v) => (total += v));
+}
+
+/** The month a goal is reached, or null when nothing is set aside. This month's amount counts. */
+export function goalFinish(goal: Goal, period: Period): { done: boolean; month: string } | null {
+  const left = goal.targetCents - goal.savedCents;
+  if (left <= 0) return { done: true, month: '' };
+  if (goal.monthlyCents <= 0) return null;
+  const months = Math.ceil(left / goal.monthlyCents);
+  if (months > 1200) return null;
+  return { done: false, month: monthsBefore(period, 1 - months).max };
+}
+
+/** What budgets still plan to use, and what is safe to spend beyond that. */
+export function plannedByBudgets(rows: BudgetRow[], safeCents: number) {
+  const plannedCents = rows.reduce((s, r) => s + Math.max(0, r.leftCents), 0);
+  return { plannedCents, freeCents: safeCents - plannedCents };
+}
+
+export type Day = {
+  date: string;
+  incomeCents: number;
+  spentCents: number; // everyday spending, bills left out
+  bills: RecurringRow[];
+  pay: RecurringRow[];
+  transactions: Transaction[];
+};
+
+/** Every day of a budget month with what happened, and what is due on days still to come. */
+export function daysOf(state: AppState, period: Period): Day[] {
+  const { rows, matched } = matchRecurring(state, period);
+  const length = daysBetween(period.min, period.max) + 1;
+  return Array.from({ length }, (_, i) => {
+    const date = addDays(period.min, i);
+    const transactions = state.transactions.filter((t) => t.date === date);
+    const here = rows.filter((r) => (r.paid ? r.paidDate : r.dueDate) === date);
+    const pay = here.filter((r) => r.item.type === 'income');
+    const extra = transactions.filter((t) => t.type === 'income' && !matched.has(t.id));
+    return {
+      date,
+      transactions,
+      pay,
+      bills: here.filter((r) => r.item.type === 'expense'),
+      incomeCents: [...pay, ...extra].reduce((s, x) => s + x.amountCents, 0),
+      spentCents: transactions.filter((t) => t.type === 'expense' && !matched.has(t.id)).reduce((s, t) => s + t.amountCents, 0),
+    };
+  });
 }

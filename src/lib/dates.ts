@@ -100,3 +100,14 @@ export function isRealDate(iso: string) {
   const d = parse(iso);
   return !Number.isNaN(d.getTime()) && toISO(d) === iso;
 }
+
+const LONG_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+export function longMonth(iso: string) {
+  return `${LONG_MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
+}
+
+/** 0 for Sunday to 6 for Saturday. */
+export function weekday(iso: string) {
+  return parse(iso).getDay();
+}

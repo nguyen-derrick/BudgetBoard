@@ -1,52 +1,102 @@
 import {
+  Baby,
   Bus,
+  Camera,
+  Car,
+  Coffee,
   Coins,
+  Dumbbell,
+  Gamepad2,
+  Gift,
+  GraduationCap,
   HeartPulse,
   Home,
+  Laptop,
+  Leaf,
+  Music,
+  PawPrint,
+  PiggyBank,
+  Plane,
   Plug,
   ReceiptText,
   Repeat,
+  Shirt,
   ShoppingBag,
   ShoppingBasket,
+  Smartphone,
+  Sofa,
+  Star,
   Ticket,
+  Umbrella,
   Utensils,
   type LucideIcon,
 } from 'lucide-react';
+import type { Category } from '../types';
 
 /* One colour and icon per category. The colour belongs to the category, so it
    never changes when the order does. First value is light mode, second is dark. */
-type Look = { colour: [string, string]; icon: LucideIcon };
-
-const HUES: [string, string][] = [
-  ['#d98a04', '#d18a1c'],
-  ['#d92b4b', '#e2566d'],
-  ['#7a4fd6', '#9474e6'],
-  ['#4c8c2b', '#6fae4e'],
-  ['#2f6be6', '#4f86f0'],
-  ['#c2569b', '#c766a6'],
-];
-
-const LOOKS: Record<string, Look> = {
-  cat_gro: { colour: HUES[0], icon: ShoppingBasket },
-  cat_eat: { colour: HUES[1], icon: Utensils },
-  cat_shop: { colour: HUES[2], icon: ShoppingBag },
-  cat_fun: { colour: HUES[3], icon: Ticket },
-  cat_trans: { colour: HUES[4], icon: Bus },
-  cat_health: { colour: HUES[5], icon: HeartPulse },
-  cat_rent: { colour: ['#6b6155', '#a39888'], icon: Home },
-  cat_util: { colour: ['#527a8f', '#7ba3b8'], icon: Plug },
-  cat_subs: { colour: ['#5d7f2b', '#8fb25a'], icon: Repeat },
-  cat_other: { colour: ['#8a8071', '#9a9082'], icon: ReceiptText },
-  cat_income: { colour: ['#0b6b47', '#5ccb98'], icon: Coins },
+export const COLOURS: Record<string, [string, string]> = {
+  Amber: ['#d98a04', '#dc9a33'],
+  Red: ['#d92b4b', '#ee6f83'],
+  Violet: ['#7a4fd6', '#a288ec'],
+  Leaf: ['#4c8c2b', '#7dba5a'],
+  Blue: ['#2f6be6', '#6b9cf5'],
+  Pink: ['#c2569b', '#d983b8'],
+  Orange: ['#d9621e', '#ee8a4e'],
+  Brown: ['#7b6a55', '#b3a28c'],
 };
 
-export function lookOf(categoryId: string): Look {
-  if (LOOKS[categoryId]) return LOOKS[categoryId];
-  let h = 0;
-  for (const ch of categoryId) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return { colour: HUES[h % HUES.length], icon: ReceiptText };
-}
+export const ICONS: Record<string, LucideIcon> = {
+  Basket: ShoppingBasket,
+  Meal: Utensils,
+  Coffee,
+  Bag: ShoppingBag,
+  Clothes: Shirt,
+  Ticket,
+  Music,
+  Games: Gamepad2,
+  Bus,
+  Car,
+  Plane,
+  Health: HeartPulse,
+  Gym: Dumbbell,
+  Pet: PawPrint,
+  Baby,
+  School: GraduationCap,
+  Gift,
+  Home,
+  Sofa,
+  Garden: Leaf,
+  Phone: Smartphone,
+  Laptop,
+  Camera,
+  Power: Plug,
+  Repeat,
+  Savings: PiggyBank,
+  Insurance: Umbrella,
+  Star,
+  Receipt: ReceiptText,
+};
 
-export function colourOf(categoryId: string, dark: boolean) {
-  return lookOf(categoryId).colour[dark ? 1 : 0];
+const DEFAULTS: Record<string, [colour: string, icon: string]> = {
+  cat_gro: ['Amber', 'Basket'],
+  cat_eat: ['Red', 'Meal'],
+  cat_shop: ['Violet', 'Bag'],
+  cat_fun: ['Leaf', 'Ticket'],
+  cat_trans: ['Blue', 'Bus'],
+  cat_health: ['Pink', 'Health'],
+  cat_rent: ['Brown', 'Home'],
+  cat_util: ['Orange', 'Power'],
+  cat_subs: ['Violet', 'Repeat'],
+  cat_other: ['Brown', 'Receipt'],
+};
+
+export type Look = { colour: string; icon: LucideIcon; colourName: string; iconName: string };
+
+export function lookOf(id: string, category: Category | undefined, dark: boolean): Look {
+  if (id === 'cat_income') return { colour: dark ? '#8cc56a' : '#3f7d20', icon: Coins, colourName: 'Leaf', iconName: 'Coins' };
+  const [colour, icon] = DEFAULTS[id] ?? ['Brown', 'Receipt'];
+  const colourName = category?.colour && category.colour in COLOURS ? category.colour : colour;
+  const iconName = category?.icon && category.icon in ICONS ? category.icon : icon;
+  return { colour: COLOURS[colourName][dark ? 1 : 0], icon: ICONS[iconName], colourName, iconName };
 }
