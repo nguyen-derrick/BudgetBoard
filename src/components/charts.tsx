@@ -24,7 +24,7 @@ const animation = still ? (false as const) : { duration: 600 };
 function useInk() {
   const { dark } = useApp();
   return dark
-    ? { text: '#b8afa1', grid: '#342e27', panel: '#2b241d', tip: '#f0ebe3', tipText: '#141210', in: '#7dba5a', out: '#dc9a33', last: '#8d8376' }
+    ? { text: '#c9c0b3', grid: '#54483b', panel: '#3a3027', tip: '#f0ebe3', tipText: '#2e261e', in: '#7dba5a', out: '#dc9a33', last: '#8d8376' }
     : { text: '#5f584c', grid: '#ece6dd', panel: '#ffffff', tip: '#1f1b16', tipText: '#faf9f7', in: '#4c8c2b', out: '#d98a04', last: '#a79c8c' };
 }
 

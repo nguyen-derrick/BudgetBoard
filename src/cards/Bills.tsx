@@ -16,7 +16,9 @@ export function Bills() {
   const [all, setAll] = useState(false);
   const period = monthFor(today, state.settings.monthStartDay);
   const bills = matchRecurring(state, period).rows.filter((r) => r.item.type === 'expense');
-  const sorted = [...bills.filter((b) => !b.paid), ...bills.filter((b) => b.paid)];
+  // Unpaid bills come first. The order then holds still, so a bill stays put when it is ticked.
+  const [first] = useState(() => new Map([...bills.filter((b) => !b.paid), ...bills.filter((b) => b.paid)].map((b, i) => [b.item.id, i])));
+  const sorted = [...bills].sort((a, b) => (first.get(a.item.id) ?? -1) - (first.get(b.item.id) ?? -1));
   const toPay = bills.filter((b) => !b.paid).reduce((s, b) => s + b.amountCents, 0);
 
   return (
@@ -29,6 +31,7 @@ export function Bills() {
         </button>
       }
       sub={!bills.length ? 'Counted once, paid or not' : toPay ? `${money(toPay)} still to pay` : 'All paid this month'}>
+      {bills.length === 0 && <p className="quiet">Add rent, subscriptions and regular pay.</p>}
       <ul className={`bill-list ${all ? 'all' : ''}`}>
         {(all ? sorted : sorted.slice(0, FEW)).map((b) => {
           const { item } = b;

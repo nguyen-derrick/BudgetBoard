@@ -52,17 +52,21 @@ export function BoardGrid() {
     let on = false;
     let target: Drop | null = null;
     let frame = 0;
+    // The header stays on top, so the usable screen starts below it.
+    const top = document.querySelector('.s-head')?.getBoundingClientRect().bottom ?? 0;
     handle.setPointerCapture(pointer);
 
     const follow = () => {
       const dx = at.x + window.scrollX - from.x;
       const dy = at.y + window.scrollY - from.y;
       card.style.transform = `translate(${dx}px, ${dy}px) scale(.55)`;
-      const over = document.elementFromPoint(at.x, at.y)?.closest<HTMLElement>('[data-card]');
+      const over = document.elementFromPoint(at.x, Math.max(at.y, top + 4))?.closest<HTMLElement>('[data-card]');
       if (!over || over === card) return;
       const box = over.getBoundingClientRect();
       const across = box.width > grid.current!.clientWidth * 0.9;
-      const after = across ? at.y > box.top + box.height / 2 : at.x > box.left + box.width / 2;
+      // Full-width cards make room in the direction of the drag. Side by side, the nearer half decides.
+      const later = Boolean(card.compareDocumentPosition(over) & Node.DOCUMENT_POSITION_FOLLOWING);
+      const after = across ? later : at.x > box.left + box.width / 2;
       const next = { id: over.dataset.card as CardId, after, across };
       if (target?.id !== next.id || target.after !== after) {
         target = next;
@@ -71,8 +75,8 @@ export function BoardGrid() {
     };
     // Near the top or bottom edge the page scrolls along.
     const scroll = () => {
-      const edge = 90;
-      const by = at.y < edge ? (at.y - edge) / 6 : at.y > window.innerHeight - edge ? (at.y - window.innerHeight + edge) / 6 : 0;
+      const edge = 80;
+      const by = at.y < top + edge ? Math.max(-15, (at.y - top - edge) / 6) : at.y > window.innerHeight - edge ? (at.y - window.innerHeight + edge) / 6 : 0;
       if (by) {
         window.scrollBy(0, by);
         follow();

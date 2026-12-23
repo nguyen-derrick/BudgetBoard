@@ -81,7 +81,7 @@ export function Spending() {
           <div className="donut-mid">
             <b>{money(shown ? shown.spentCents : went.totalCents)}</b>
             <span>{shown ? `${percentOf(shown.spentCents, went.totalCents)}% on ${category(shown.categoryId)}` : 'spent so far'}</span>
-            <Change value={shown ? shown.change : went.totalCents ? went.change : 0} what={shown ? category(shown.categoryId) : 'Total'} />
+            {went.totalCents > 0 && <Change value={shown ? shown.change : went.change} what={shown ? category(shown.categoryId) : 'Total'} />}
           </div>
         </div>
         <div className="spend-list">
@@ -140,7 +140,7 @@ function BudgetRow({ row, tip, open, onOpen }: { row: Row; tip: string; open: bo
         <>
           <span className="track" ref={track}>
             <span className="limit" style={{ width: pct(row.limit) }} />
-            <span className="fill" style={{ width: pct(inside) }} />
+            <span className="fill" hidden={!inside} style={{ width: pct(inside) }} />
             {left < 0 && <span className="past" style={{ left: pct(row.limit), width: pct(-left) }} />}
             <span className="slide" style={{ left: pct(row.limit) }} title="Drag to change the limit" {...slide.handle}><i /></span>
           </span>
@@ -163,11 +163,20 @@ function BudgetRow({ row, tip, open, onOpen }: { row: Row; tip: string; open: bo
 function CategoryEditor({ id, onDone }: { id: string; onDone: () => void }) {
   const { category, look, edit, dark } = useApp();
   const input = useRef<HTMLInputElement>(null);
+  const done = useRef(onDone);
+  done.current = onDone;
   const name = category(id);
   const now = look(id);
   useEffect(() => {
     input.current?.focus({ preventScroll: true });
     input.current?.select();
+    // Clicking anywhere else closes it. The row's own button already does.
+    const away = (e: PointerEvent) => {
+      const at = e.target as HTMLElement;
+      if (!input.current?.closest('.cat')?.contains(at) && !at.closest('.toast')) done.current();
+    };
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
   }, []);
   const rename = () => {
     const text = input.current?.value.trim();

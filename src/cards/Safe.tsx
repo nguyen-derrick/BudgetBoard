@@ -60,7 +60,7 @@ export function Safe() {
         <div className="safe-body">
           <div className="safe-left">
             <div className="safe-line">
-              <span className={`safe-num ${number.length > 6 ? 'long' : ''} ${over ? 'minus' : ''}`}>{number}</span>
+              <span className={`safe-num ${number.length > 6 ? 'long' : number.length > 4 ? 'mid' : ''} ${over ? 'minus' : ''}`}>{number}</span>
               <Moved by={was ? safeCents - was.safe.safeCents : 0} />
             </div>
             <p className="safe-say">
@@ -139,7 +139,7 @@ function Steps({ priceCents, hint }: { priceCents: number; hint: boolean }) {
       <button type="button" className="step-name" data-pin aria-pressed={active === key}>{name}</button>
       <span className="step-value">{value}</span>
       <span className="step-track" ref={key === 'savings' ? track : undefined}>
-        <span className="step-bar" style={{ left: pct(from), width: pct(width) }}>
+        <span className="step-bar" hidden={!width} style={{ left: pct(from), width: pct(width) }}>
           {key === 'spent' && focused && (
             <span className="share" style={{ left: `${(beforeFocused / spentCents) * 100}%`, width: `${(focused.spentCents / spentCents) * 100}%`, background: look(focused.categoryId).colour }} />
           )}

@@ -38,15 +38,21 @@ export function FocusProvider({ children }: { children: ReactNode }) {
       if (e.key === 'Escape') clear();
     };
     const hide = () => setTip(null);
+    // Covers things that go away while the pointer is on them, such as a deleted goal.
+    const stray = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' && !(e.target as HTMLElement).closest?.('[data-link], .donut')) point(null);
+    };
+    document.addEventListener('pointermove', stray);
     document.addEventListener('click', away);
     document.addEventListener('keydown', key);
     window.addEventListener('scroll', hide, { passive: true });
     return () => {
+      document.removeEventListener('pointermove', stray);
       document.removeEventListener('click', away);
       document.removeEventListener('keydown', key);
       window.removeEventListener('scroll', hide);
     };
-  }, []);
+  }, [point]);
 
   const tools = useMemo(() => ({ active: hover ?? pinned, pinned, point, pin }), [hover, pinned, point, pin]);
   return (
