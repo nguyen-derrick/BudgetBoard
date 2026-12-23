@@ -9,6 +9,7 @@
   --b-spent: #d9621e;
   --b-saved: #4c8c2b;
   --b-pop: #fff;
+  --b-heat: #e8703a;
   --s-good: #3a721d;
   --s-good-soft: #e9f4df;
 }
@@ -42,6 +43,7 @@
   --b-spent: #ee8a4e;
   --b-saved: #7dba5a;
   --b-pop: #2e261e;
+  --b-heat: #c2551f;
 }
 .dark[data-accent='coral'], .dark .accent-coral { --brand: #ff9a86; --brand-soft: #593329; --b-hero: #4c3027; --b-hero-edge: #774a3c; }
 .dark[data-accent='berry'], .dark .accent-berry { --brand: #f594bf; --brand-soft: #552f40; --b-hero: #492d39; --b-hero-edge: #734559; }
@@ -63,7 +65,7 @@ main { min-height: 60vh; }
 .sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .link { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; font-weight: 550; color: var(--brand); }
 .link:hover { text-decoration: underline; text-underline-offset: 3px; }
-:where(button, a, input, select, textarea, summary):focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+:where(button, a, input, select, textarea, summary, [role='slider']):focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .s-theme[aria-current='page'] { background: var(--brand-soft); color: var(--brand); border-color: var(--b-hero-edge); }
 
 /* Page headings on inner pages */
@@ -192,7 +194,7 @@ main { min-height: 60vh; }
 .change.up { color: var(--s-bad); } .change.down { color: var(--s-good); } .change.flat { color: var(--s-dim); }
 .spend-list { min-width: 0; }
 .spend-list > ul { margin: 0; padding: 0; list-style: none; }
-.cat { position: relative; display: grid; grid-template-columns: 42px minmax(118px, 1fr) minmax(90px, 1.15fr) 46px 106px; align-items: center; gap: 0 10px; min-height: 49px; padding: 2px 8px; margin: 0 -8px; border-radius: 15px; }
+.cat { position: relative; display: grid; grid-template-columns: 42px minmax(112px, 1fr) minmax(90px, 1.15fr) 46px 122px; align-items: center; gap: 0 10px; min-height: 49px; padding: 2px 8px; margin: 0 -8px; border-radius: 15px; }
 button.tile { width: 42px; height: 42px; border-radius: 14px; }
 button.tile:hover, button.tile[aria-expanded='true'] { box-shadow: 0 0 0 2px var(--c); }
 .cat-name { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; line-height: 1.3; }
@@ -262,7 +264,7 @@ fieldset.field legend { padding: 0; margin-bottom: 6px; }
 /* Month */
 .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
 .cal-head { font-size: 13px; font-weight: 600; text-align: center; color: var(--s-dim); }
-.day { position: relative; height: 40px; padding-bottom: 7px; border-radius: 12px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; background: color-mix(in srgb, #e8703a var(--heat), var(--s-panel)); box-shadow: inset 0 0 0 1px var(--s-edge); }
+.day { position: relative; height: 40px; padding-bottom: 7px; border-radius: 12px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--b-heat) var(--heat), var(--s-panel)); box-shadow: inset 0 0 0 1px var(--s-edge); }
 .day.ahead { color: var(--s-dim); }
 .day.today { box-shadow: inset 0 0 0 2.5px var(--brand); }
 .day:hover, .day.lit { box-shadow: inset 0 0 0 2.5px var(--s-ink); }
@@ -275,7 +277,7 @@ fieldset.field legend { padding: 0; margin-bottom: 6px; }
 .dark .marks .bill.due { background: var(--s-panel); box-shadow: inset 0 0 0 2px #b7a0f3; }
 .cal-key { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 9px 0 0; font-size: 13px; color: var(--s-dim); }
 .cal-key span { display: inline-flex; align-items: center; gap: 6px; }
-.cal-key .heat { width: 12px; height: 12px; border-radius: 4px; background: color-mix(in srgb, #e8703a 55%, var(--s-panel)); }
+.cal-key .heat { width: 12px; height: 12px; border-radius: 4px; background: color-mix(in srgb, var(--b-heat) 55%, var(--s-panel)); }
 .cal-say { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 54px; margin-top: auto; padding: 5px 12px; border-radius: 14px; background: var(--s-panel); font-size: 14px; line-height: 1.4; color: var(--s-dim); }
 .cal-say > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .cal-key + .cal-say { margin-top: 10px; }

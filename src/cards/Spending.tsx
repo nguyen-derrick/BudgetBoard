@@ -9,7 +9,7 @@ import { budgetRows, safeToSpend, whereMoneyWent } from '../lib/budget';
 import { removeCategory, updateCategory } from '../lib/edits';
 import { useLinks } from '../lib/focus';
 import { COLOURS, ICONS } from '../lib/look';
-import { percentOf } from '../lib/money';
+import { formatMoney, percentOf } from '../lib/money';
 import { useSlide } from '../lib/slide';
 
 type Row = { id: string; limit: number; spent: number; percent: number; status: 'over' | 'close' | 'ok' | 'none'; change: number | null | undefined };
@@ -17,6 +17,7 @@ type Row = { id: string; limit: number; spent: number; percent: number; status: 
 export function Spending() {
   const { state, today, money, category, look, edit } = useApp();
   const { active, point, pin } = useLinks();
+  const whole = (cents: number) => formatMoney(cents, state.settings.currency, false);
   const [open, setOpen] = useState<string | null>(null);
   const canvas = useRef<HTMLDivElement>(null);
   const { period, daysLeft } = safeToSpend(state, today);
@@ -79,7 +80,7 @@ export function Spending() {
             <span className="donut-empty" />
           )}
           <div className="donut-mid">
-            <b>{money(shown ? shown.spentCents : went.totalCents)}</b>
+            <b>{whole(shown ? shown.spentCents : went.totalCents)}</b>
             <span>{shown ? `${percentOf(shown.spentCents, went.totalCents)}% on ${category(shown.categoryId)}` : 'spent so far'}</span>
             {went.totalCents > 0 && <Change value={shown ? shown.change : went.change} what={shown ? category(shown.categoryId) : 'Total'} />}
           </div>
@@ -97,7 +98,7 @@ export function Spending() {
 }
 
 function BudgetRow({ row, tip, open, onOpen }: { row: Row; tip: string; open: boolean; onOpen: () => void }) {
-  const { category, look, money, edit, preview } = useApp();
+  const { state, category, look, money, edit, preview } = useApp();
   const { mark, link, active } = useLinks();
   const track = useRef<HTMLSpanElement>(null);
   const frozen = useRef(0);
@@ -150,7 +151,7 @@ function BudgetRow({ row, tip, open, onOpen }: { row: Row; tip: string; open: bo
         <span className="track" />
       )}
       <span className="cat-of">
-        {row.limit > 0 && <span>{money(row.spent)} of</span>}
+        {row.limit > 0 && <span>{formatMoney(row.spent, state.settings.currency, false)} of</span>}
         <Editable label={`${name} limit`} value={row.limit} onSave={(c) => edit((s) => updateCategory(s, row.id, { monthlyBudgetCents: c }), c ? `${name} limit is now ${money(c)}` : `${name} has no limit`)}>
           {row.limit > 0 ? money(row.limit) : 'Set a Limit'}
         </Editable>
