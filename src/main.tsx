@@ -1,7 +1,10 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import App from './App.tsx';
-import './index.css';
+import '@fontsource-variable/geist';
+import './styles/base.css';
+import './shell.css';
+import './styles/app.css';
+import App from './App';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -2,9 +2,23 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>BudgetBoard | Derrick Nguyen</title>
+    <title>BudgetBoard: See What's Safe to Spend | Derrick Nguyen</title>
+    <meta name="description" content="Personal finance dashboard for income, bills, budgets and savings that works out what's safe to spend this month." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="BudgetBoard: See What's Safe to Spend | Derrick Nguyen" />
+    <meta property="og:description" content="Personal finance dashboard for income, bills, budgets and savings that works out what's safe to spend this month." />
+    <meta name="author" content="Derrick Nguyen" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      // Set the theme before the first paint, so the page never flashes.
+      try {
+        if (localStorage.getItem('budgetboard_theme_choice') === 'dark') {
+          document.documentElement.classList.add('dark');
+          document.documentElement.style.colorScheme = 'dark';
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>
